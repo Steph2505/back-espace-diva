@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Stock;
 use Exception;
 use Illuminate\Http\Request;
 use App\Repositories\OperationRepository;
+use App\Repositories\StockRepository;
 use Illuminate\Validation\ValidationException;
 
 
@@ -12,29 +14,51 @@ use Illuminate\Validation\ValidationException;
 class OperationController extends Controller
 {
     protected $operationRepository;
+    protected $stockRepository;
 
-    public function __construct(OperationRepository $operationRepository) {
+    public function __construct(OperationRepository $operationRepository, StockRepository $stockRepository) {
         $this->operationRepository = $operationRepository;
+        $this->stockRepository = $stockRepository;
     }
     //
 
 
-    public function index($limit, $search = null){
+    public function index(Request $request){
 
-        $operation = $this->operationRepository->pagination($limit, $search);
+        try {
+            $search = $request->input('search');
+            $perPage = $request->input('per_page', 10);
+            $type = $request->input('type'); // null, 0 ou 1
 
-        if(isset($operation)){
-
-            return response()->json([
-                    "success" => true,
-                    "operations" => $operation
+            // Validation optionnelle
+            if (!is_null($type) && !in_array((int)$type, [0, 1])) {
+                return response()->json(['error' => 'Type invalide'], 400);
+            }
+            
+            $operation = $this->operationRepository->pagination($search, (int) $perPage, (int) $type);
+    
+            if(isset($operation)){
+    
+                return response()->json([
+                        "success" => true,
+                        "request" => $request->input('type'),
+                        "operations" => $operation->items(),
+                        'meta' => [
+                            'current_page' => $operation->currentPage(),
+                            'last_page' => $operation->lastPage(),
+                            'per_page' => $operation->perPage(),
+                            'total' => $operation->total(),
+                        ]
+                    ]);
+            }
+            else{
+                return response()->json([
+                    "success" => false,
+                    "operations" => "Erreur contacter votre administrateur..."
                 ]);
-        }
-        else{
-            return response()->json([
-                "success" => false,
-                "operations" => "Erreur contacter votre administrateur..."
-            ]);
+            }
+        } catch (\Exception $th) {
+            //throw $th;
         }
     }
 
@@ -63,19 +87,11 @@ class OperationController extends Controller
     {
 
         try{
-            return response()->json([
-                "success" => true,
-                "donnee" => $request->all(),
-                "message" => "operation enregistré avec success !!!",
-                "class" => "bg-success"
-            ]);
             $request->validate([
-                'article_id'=>'required',
+                'ligneArticle'=>'required',
                 'magasin_id'=>'required',
-                'in'=>'required',
-                'out'=>'required',
                 'type_operation'=>'required',
-                'do_by'=>'required',
+                'reference'=>'required',
             ]);
 
             // Stock dans une instance du model operation
@@ -86,7 +102,7 @@ class OperationController extends Controller
                 return response()->json([
                     "success" => true,
                     "message" => "operation enregistré avec success !!!",
-                    "class" => "bg-success"
+                    "class" => $operations
                 ]);
             }
             else{
@@ -111,12 +127,72 @@ class OperationController extends Controller
 
 
     //Show operation
+    public function articleInStock($id_mag = null){
+       
+        try {
+            $operation = $this->operationRepository->articleInStock($id_mag);
+            if(isset($operation) && !empty($operation)){
+
+                return response()->json([
+                    "success" => true,
+                    "data" => $operation,
+                ]);
+
+            }
+            else{
+
+                return response()->json([
+                    "success" => false,
+                    "data" => null,
+                    "message" => "Aucun stock disponible pour cette sortie",
+                ]);
+                
+            }
+        }
+        catch(Exception $e){
+            return response()->json($e);
+        }
+    }
+
+    //Get stock
+    public function getStock(Request $request)
+    {
+        $perPage = $request->input('per_page', 15);
+        $search = $request->input('search');
+        $magasinId = $request->input('magasin_id');
+
+        $query = Stock::with('articles', 'magasins');
+
+        if ($search) {
+            $query->whereHas('articles', function ($q) use ($search) {
+                $q->where('entitled', 'LIKE', "%{$search}%");
+            });
+        }
+
+        if ($magasinId) {
+            $query->where('magasin_id', $magasinId);
+        }
+
+        $paginator = $query->paginate($perPage);
+
+        return response()->json([
+            'data' => $paginator->items(),
+            'meta' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+            ]
+        ]);
+    }
+
+    //Show operation
     public function show( $id_art){
 
         try {
 
             $operation = $this->operationRepository->getById($id_art);
-            dd($operation);
+
             if(isset($operation)){
 
                 return response()->json([
@@ -146,13 +222,10 @@ class OperationController extends Controller
         try {
 
             $request->validate([
-                'entitled'=>'required',
-                'description'=>'required',
-                'couleur'=>'required',
-                'code'=>'required',
-                'type_stock'=>'required',
-                'categorie_id'=>'required',
-                'user_id'=>'required',
+                'ligneArticle'=>'required',
+                'magasin_id'=>'required',
+                'type_operation'=>'required',
+                'reference'=>'required',
             ]);
 
             $operation = $this->operationRepository->getById($id_art);

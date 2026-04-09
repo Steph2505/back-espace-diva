@@ -8,6 +8,7 @@ use App\Repositories\UserRepository;
 use Exception;
 use PhpParser\Node\Stmt\TryCatch;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 
 class UserHandler  {
 
@@ -45,7 +46,7 @@ class UserHandler  {
             DB::commit();
 
         }catch(Exception $e) {
-
+            Log::alert("Erreur store users ".$e->getMessage());
             DB::rollBack();
             
         }

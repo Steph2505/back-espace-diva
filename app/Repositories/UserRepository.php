@@ -4,9 +4,8 @@ namespace App\Repositories;
 use Illuminate\Http\Request;
 use App\Repositories\ResourceRepository;
 use App\Models\User;
+use Illuminate\Support\Facades\Log;
 
-
- 
 class UserRepository extends ResourceRepository
 {
      public function __construct(User $user) {
@@ -31,40 +30,75 @@ class UserRepository extends ResourceRepository
     {
         $user = new User();
         
-        $user->name = $data['name'];
+        $user->name = $data['last_name'];
         $user->last_name = $data['last_name'];
         $user->first_name = $data['first_name'];
         $user->email = $data['email'];
         $user->phone = $data['phone'];
         $user->profil_id = $data['profil_id'];
+        $user->magasins = json_encode($data['magasins']);
         return $user;
     }
 
     //updated users
     public function updated($id, $data = array())
     {
-        return $this->model->where('id',$id)->update($data);
+        $user = $this->model->find($id);
+        $user->name = $data['last_name'];
+        $user->last_name = $data['last_name'];
+        $user->first_name = $data['first_name'];
+        $user->email = $data['email'];
+        $user->phone = $data['phone'];
+        $user->profil_id = $data['profil_id'];
+        $user->magasins = json_encode($data['magasins']);
+        return $user->save();
     }
 
     //Listing users with pagination
-    public function pagination($limit, $search = null){
+    public function pagination($search = null){
 
-        $users = $this->model;
-
-        if(isset($users)){
-
-            if($search){
-                $users = $users->where(function ($query) use ($search){
-                    $query->where('name','LIKE', "%$search%");
-                });
+        try {
+            $users = $this->model->with('profils');
+    
+            if(isset($users)){
+    
+                if($search){
+                    $users = $users->where(function ($query) use ($search){
+                        $query->where('name','LIKE', "%$search%");
+                    });
+                }
+                
+                $users = $users->get();
+                
+                return $users;
             }
-
-            $users = $users->paginate($limit);
-
-            return $users;
+    
+        } catch (\Exception $e) {
+            Log::info("Error listing des users ". $e->getMessage() ." Lignes : ".$e->getLine().$e->getFile());
+            return null;
+            //throw $th;
         }
+    }
 
-        return null;
+    //Listing users with pagination
+    public function changeStatus($id){
+
+        try {
+            $user = $this->model->find($id);
+    
+            if(isset($user)){
+
+                $user->status = $user->status ? false : true;
+                $user->save();
+                
+                return $user;
+            }
+    
+        } catch (\Exception $e) {
+            Log::info("Error change status users ". $e->getMessage() ." Lignes : ".$e->getLine().$e->getFile());
+            return null;
+            //throw $th;
+        }
     }
 
 

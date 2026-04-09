@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use Exception;
 use Illuminate\Http\Request;
 use App\Repositories\ArticleRepository;
+use App\Repositories\CategorieRepository;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 
@@ -12,16 +14,84 @@ use Illuminate\Validation\ValidationException;
 class ArticleController extends Controller
 {
     protected $articleRepository;
+    protected $categorieRepository;
 
-    public function __construct(articleRepository $articleRepository) {
+    public function __construct(articleRepository $articleRepository, categorieRepository $categorieRepository) {
         $this->articleRepository = $articleRepository;
+        $this->categorieRepository = $categorieRepository;
     }
     //
 
+    public function index(Request $request)
+    {
+        try {
+            $perPage = (int) $request->input('per_page', 10);
+            $search = $request->input('search');
 
-    public function index($limit, $search = null){
+            // Validation basique de per_page
+            $perPage = $perPage > 0 ? min($perPage, 100) : 10; // Limite max à 100 pour sécurité
 
-        $article = $this->articleRepository->pagination($limit, $search);
+            if (is_null($perPage)) {
+                $perPage = 10; // Valeur par défaut
+            }
+            
+            $articles = $this->articleRepository->pagination($search,$perPage);
+
+            return response()->json([
+                'articles' => $articles->items(),
+                'meta' => [
+                    'current_page' => $articles->currentPage(),
+                    'last_page' => $articles->lastPage(),
+                    'per_page' => $articles->perPage(),
+                    'total' => $articles->total(),
+                    'ici' => $perPage,
+                ]
+            ], 200);
+
+        } catch (\Exception $e) {
+            Log::error('Erreur dans ArticleController@index', [
+                'message' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+                'trace' => $e->getTraceAsString(),
+                'search' => $request->input('search'),
+                'per_page' => $request->input('per_page'),
+            ]);
+
+            return response()->json([
+                'articles' => [],
+                'meta' => [
+                    'current_page' => 1,
+                    'last_page' => 1,
+                    'per_page' => (int) $request->input('per_page', 10),
+                    'total' => 0,
+                ],
+                'error' => 'Impossible de charger les articles. Veuillez réessayer plus tard.'
+            ], 500);
+        }
+    }
+
+    public function getArticles(){
+
+        $article = $this->articleRepository->getAll();
+
+        if(isset($article)){
+
+            return response()->json([
+                    "success" => true,
+                    "articles" => $article
+                ]);
+        }
+        else{
+            return response()->json([
+                "success" => false,
+                "articles" => "Erreur contacter votre administrateur..."
+            ]);
+        }
+    }
+    public function test(){
+
+        $article = $this->articleRepository->getAll();
 
         if(isset($article)){
 
@@ -39,6 +109,26 @@ class ArticleController extends Controller
     }
 
 
+    public function create(Request $request){
+        try {
+            $category = $this->categorieRepository->getAll();
+            return response()->json([
+                    "success" => true,
+                    "categories" => $category
+                ]);
+            if(isset($category)){
+            }
+            else{
+                return response()->json([
+                    "success" => false,
+                    "categories" => "Erreur contacter votre administrateur..."
+                ]);
+            }
+        } catch (\Exception $th) {
+            Log::alert("Erreur formulaire de création d'un article...");
+        }
+    }
+
     // Store article
     public function store(Request $request)
     {
@@ -51,7 +141,6 @@ class ArticleController extends Controller
                 'code'=>'required',
                 'type_stock'=>'required',
                 'categorie_id'=>'required',
-                'user_id'=>'required',
             ]);
             
             // Stock dans une instance du model article
@@ -127,7 +216,6 @@ class ArticleController extends Controller
                 'code'=>'required',
                 'type_stock'=>'required',
                 'categorie_id'=>'required',
-                'user_id'=>'required',
             ]);
             
             $article = $this->articleRepository->getById($id_art);

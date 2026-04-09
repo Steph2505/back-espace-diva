@@ -19,8 +19,24 @@ class Magasin extends Model
         return $this->belongsTo(User::class, 'user_id');
     }
 
+    public function managers(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'manager');
+    }
+
+    // public function articles(): BelongsToMany
+    // {
+    //     return $this->belongsToMany(Article::class, 'operations', 'article_id', 'magasin_id');
+    // }
     public function articles(): BelongsToMany
     {
-        return $this->belongsToMany(Article::class, 'operations', 'article_id', 'magasin_id');
+        return $this->belongsToMany(Article::class, 'stocks', 'article_id', 'magasin_id');
+    }
+
+
+    // Relation avec les stocks
+    public function stocks()
+    {
+        return $this->hasMany(Stock::class);
     }
 }

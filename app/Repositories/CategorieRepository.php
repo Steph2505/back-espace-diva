@@ -14,6 +14,12 @@ class CategorieRepository extends ResourceRepository
     }
 
     //Get user by Id
+    public function getAll()
+    {
+        return $this->model->with('article')->get();
+    }
+
+    //Get user by Id
     public function getById($id)
     {
         return $this->model->with('article')->where('id',$id)->first();

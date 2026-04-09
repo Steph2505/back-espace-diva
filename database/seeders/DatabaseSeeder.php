@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
         // ]);
 
         $this->call(UserSeeder::class);
+        $this->call(ProfilSeeders::class);
         
         // $this->call(ArticleSeeder::class);
     }

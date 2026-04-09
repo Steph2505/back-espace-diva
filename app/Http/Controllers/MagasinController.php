@@ -22,15 +22,44 @@ class MagasinController extends Controller
     //
 
 
-    public function index($limit, $search = null){
+    public function index($limit = null, $search = null){
         try {
+            
             $magasin = $this->magasinRepository->pagination($limit, $search);
     
             if(isset($magasin)){
     
                 return response()->json([
                         "success" => true,
-                        "message" => $magasin
+                        "data" => $magasin
+                    ]);
+            }
+            else{
+                return response()->json([
+                    "success" => false,
+                    "message" => "Erreur contacter votre administrateur..."
+                ]);
+            }
+        } catch (\Exception $th) {
+            return response()->json([
+                "success" => false,
+                "error" => $th,
+                "message" => "Erreur de traitement..."
+            ]);
+        }
+
+    }
+
+    public function getAll(){
+        try {
+            
+            $magasin = $this->magasinRepository->getAll();
+    
+            if(isset($magasin)){
+    
+                return response()->json([
+                        "success" => true,
+                        "data" => $magasin
                     ]);
             }
             else{
@@ -80,7 +109,6 @@ class MagasinController extends Controller
                 'entitled'=>'required',
                 'description'=>'required',
                 'localisation'=>'required',
-                'user_id'=>'required',
             ]);
 
             
@@ -155,7 +183,7 @@ class MagasinController extends Controller
                 'entitled'=>'required',
                 'description'=>'required',
                 'localisation'=>'required',
-                'user_id'=>'required',
+                // 'user_id'=>'required',
             ]);
 
             $magasin = $this->magasinRepository->getById($id_mag);

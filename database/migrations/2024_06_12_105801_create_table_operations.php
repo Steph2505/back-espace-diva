@@ -13,15 +13,14 @@ return new class extends Migration
     {
         Schema::create('operations', function (Blueprint $table) {
             $table->id();
-            $table->unsignedBigInteger('article_id')->nullable();
-            $table->foreign('article_id')->references('id')->on('articles');
+            $table->string('number_operation');
+            $table->string('reference')->nullable();
+            $table->string('status')->nullable();
             $table->unsignedBigInteger('magasin_id')->nullable();
+            $table->unsignedBigInteger('user_id')->nullable();
             $table->foreign('magasin_id')->references('id')->on('magasins');
             $table->boolean('type_operation')->default(true);
-            $table->integer('in')->nullable();
-            $table->integer('out')->nullable();
-            $table->integer('stock')->nullable();
-            $table->string('do_by')->nullable();
+            $table->foreign('user_id')->references('id')->on('users');
             $table->timestamps();
         });
     }

@@ -6,6 +6,7 @@ use Exception;
 use Illuminate\Http\Request;
 use App\Repositories\UserRepository;
 use App\Handlers\UserHandler;
+use App\Models\Profil;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
@@ -91,9 +92,9 @@ class UserController extends Controller
         }
     }
 
-    public function index($limit, $search = null){
+    public function index($search = null){
 
-        $user = $this->userRepository->pagination($limit, $search);
+        $user = $this->userRepository->pagination($search);
 
         if(isset($user)){
 
@@ -122,7 +123,7 @@ class UserController extends Controller
                 'email'=>'required|unique:users,email',
                 'phone'=>'required',
                 'profil_id'=>'required',
-                'name'=>'required',
+                // 'name'=>'required',
             ]);
 
             // Stock dans une instance du model User
@@ -199,7 +200,7 @@ class UserController extends Controller
                 'email'=>'required',
                 'phone'=>'required',
                 'profil_id'=>'required',
-                'name'=>'required',
+                // 'name'=>'required',
             ]);
 
             $user = $this->userRepository->getById($id_user);
@@ -262,6 +263,58 @@ class UserController extends Controller
         }
         catch(Exception $e){
             return response()->json($e);
+        }
+    }
+
+    //function get profil by user id
+    public function profilAll(Request $request)
+    {
+        try {
+
+            $profils = Profil::all();
+            if ($profils) {
+                return response()->json([
+                    "success" => true,
+                    "profils" => $profils
+                ]);
+            }else {
+                 return response()->json([
+                    "success" => false,
+                    "profils" => []
+                ]);
+            }
+
+        }
+        catch(Exception $e){
+            return response()->json($e);
+        }
+    }
+
+    //function get change by user id
+    public function changeStatus($id)
+    {
+        try {
+
+            $status = $this->userRepository->changeStatus($id);
+            if ($status) {
+                return response()->json([
+                    "success" => true,
+                    "message" => 'Status mis à jour avec success'
+                ]);
+            }else {
+                 return response()->json([
+                    "success" => false,
+                    "message" => 'Echèc mise à jour'
+                ]);
+            }
+
+        }
+        catch(Exception $e){
+            return response()->json([
+                    "success" => false,
+                    "message" => 'Echèc mise à jour',
+                    "error" => $e,
+            ]);
         }
     }
 }

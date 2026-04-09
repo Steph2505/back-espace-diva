@@ -72,6 +72,11 @@ class User extends Authenticatable
         return $this->hasMany(Magasin::class, 'magasin_id');
     }
 
+    public function operations(): HasMany
+    {
+        return $this->hasMany(Operation::class, 'user_id');
+    }
+
     //** Un utilisaleur peut gérer plusieurs articles */
     public function articles(): HasMany
     {

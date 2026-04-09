@@ -20,6 +20,12 @@ class MagasinRepository extends ResourceRepository
         return $this->model->where('id',$id)->first();
     }
 
+    //Get categorie all
+    public function getAll()
+    {
+        return $this->model->get();
+    }
+
     //created categorie
     public function created($data = array())
     {
@@ -28,9 +34,7 @@ class MagasinRepository extends ResourceRepository
         $magasin->entitled = $data['entitled'];
         $magasin->description = $data['description'];
         $magasin->localisation = $data['localisation'];
-        $magasin->user_id = $data['user_id'];
-        
-        $user = Auth::user();
+        $magasin->user_id = Auth::user()->id ?? null;
 
         if (isset($data['manager'])) {// Magasin est géré par un gestionnaire lambda
             $magasin->manager = $data['manager'];
@@ -54,8 +58,8 @@ class MagasinRepository extends ResourceRepository
 
         $user = Auth::user();
 
-        $magasin = $this->model;
-        
+        $magasin = $this->model->with('users','managers');
+
         if(isset($magasin)){
 
             if($search){
@@ -64,7 +68,11 @@ class MagasinRepository extends ResourceRepository
                 });
             }
             
-            $magasin = $magasin->whereIn( 'id', json_decode($user->magasins) )->get();
+            if(isset($user->magasins)){
+                $magasin = $magasin->whereIn( 'id', json_decode($user->magasins) )->get();
+            }else{
+                $magasin = $magasin->get();
+            }
 
             return $magasin;
         }
