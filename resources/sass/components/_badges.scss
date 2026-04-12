@@ -1,0 +1,26 @@
+@use "sass:color";
+@use '../variables' as *;
+@use '../mixins' as *;
+
+.badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+
+    &--success { @include badge-variant($success); }
+    &--danger  { @include badge-variant($danger);  }
+    &--warning { @include badge-variant($warning); }
+    &--info    { @include badge-variant($info);    }
+    &--primary { @include badge-variant($primary); }
+    &--dark    { @include badge-variant($dark);    }
+
+    // Stock status
+    &--stock-ok      { @include badge-variant($stock-ok);      }
+    &--stock-alerte  { @include badge-variant($stock-alerte);  }
+    &--stock-rupture { @include badge-variant($stock-rupture); }
+}

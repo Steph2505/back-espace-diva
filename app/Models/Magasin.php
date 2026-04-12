@@ -14,7 +14,12 @@ class Magasin extends Model
 
     protected $table = 'magasins';
 
-    public function users(): BelongsTo
+    public function users(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'user_magasin', 'magasin_id', 'user_id');
+    }
+
+    public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
     }

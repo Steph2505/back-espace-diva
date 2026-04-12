@@ -1,0 +1,94 @@
+@use '../variables' as *;
+@use '../mixins' as *;
+
+.sidebar {
+    width: $sidebar-width;
+    min-height: 100vh;
+    background: linear-gradient(180deg, $primary-dark 0%, $dark 100%);
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    transition: $transition;
+
+    &__brand {
+        padding: 1.25rem 1.5rem;
+        border-bottom: 1px solid rgba($white, 0.1);
+        @include flex-center;
+        gap: 0.75rem;
+
+        &-logo {
+            width: 38px;
+            height: 38px;
+            background: $secondary;
+            border-radius: $radius;
+            @include flex-center;
+            font-size: 1.2rem;
+            color: $white;
+            font-weight: 700;
+        }
+
+        &-name {
+            color: $white;
+            font-size: 1.15rem;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+        }
+    }
+
+    &__nav {
+        flex: 1;
+        padding: 1rem 0;
+        overflow-y: auto;
+    }
+
+    &__section-title {
+        color: rgba($white, 0.4);
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        padding: 0.75rem 1.5rem 0.25rem;
+    }
+
+    &__item {
+        a {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.6rem 1.5rem;
+            color: rgba($white, 0.7);
+            text-decoration: none;
+            font-size: 0.875rem;
+            border-radius: 0;
+            transition: $transition;
+
+            i { width: 18px; text-align: center; font-size: 0.95rem; }
+
+            &:hover {
+                color: $white;
+                background: rgba($white, 0.08);
+            }
+
+            &.active {
+                color: $white;
+                background: rgba($secondary, 0.2);
+                border-right: 3px solid $secondary;
+            }
+        }
+    }
+
+    &__footer {
+        padding: 1rem 1.5rem;
+        border-top: 1px solid rgba($white, 0.1);
+        color: rgba($white, 0.5);
+        font-size: 0.75rem;
+    }
+
+    @include respond-to('lg') {
+        transform: translateX(-100%);
+        &.open { transform: translateX(0); }
+    }
+}

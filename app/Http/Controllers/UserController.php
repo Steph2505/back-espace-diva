@@ -7,6 +7,8 @@ use Illuminate\Http\Request;
 use App\Repositories\UserRepository;
 use App\Handlers\UserHandler;
 use App\Models\Profil;
+use App\Models\Magasin;
+use App\Models\Access_right;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
@@ -288,6 +290,90 @@ class UserController extends Controller
         catch(Exception $e){
             return response()->json($e);
         }
+    }
+
+    // === WEB METHODS ===
+
+    public function webIndex(Request $request)
+    {
+        $profils      = Profil::all();
+        $magasins     = Magasin::orderBy('entitled')->get();
+        $accessRights = Access_right::orderBy('name')->get();
+        return view('users.index', compact('profils', 'magasins', 'accessRights'));
+    }
+
+    public function ajaxIndex(Request $request)
+    {
+        $users = $this->userRepository->pagination($request->search, $request->per_page ?: 15);
+        $users->load('magasins', 'access_rights');
+
+        return response()->json([
+            'data' => $users->getCollection()->map(fn($u) => [
+                'id'               => $u->id,
+                'first_name'       => $u->first_name,
+                'last_name'        => $u->last_name,
+                'email'            => $u->email,
+                'phone'            => $u->phone,
+                'profil_id'        => $u->profil_id,
+                'profil_name'      => $u->profils?->name ?? '—',
+                'profil_code'      => $u->profils?->code,
+                'status'           => (bool) $u->status,
+                'magasins'         => $u->magasins->map(fn($m) => ['id' => $m->id, 'entitled' => $m->entitled]),
+                'magasin_ids'      => $u->magasins->pluck('id'),
+                'access_right_ids' => $u->access_rights->pluck('id'),
+            ]),
+            'meta' => [
+                'current_page' => $users->currentPage(),
+                'last_page'    => $users->lastPage(),
+                'per_page'     => $users->perPage(),
+                'total'        => $users->total(),
+            ],
+        ]);
+    }
+
+    public function webStore(Request $request)
+    {
+        $request->validate([
+            'last_name'         => 'required|string',
+            'first_name'        => 'required|string',
+            'email'             => 'required|email|unique:users,email',
+            'profil_id'         => 'required|exists:profils,id',
+            'magasin_ids'       => 'nullable|array',
+            'magasin_ids.*'     => 'exists:magasins,id',
+            'access_right_ids'  => 'nullable|array',
+            'access_right_ids.*'=> 'exists:access_rights,id',
+        ]);
+        $user = $this->userRepository->created($request->all());
+        $this->userHandler->store($user);
+        return back()->with('success', 'Utilisateur créé avec succès.');
+    }
+
+    public function webUpdate(Request $request, int $id)
+    {
+        $request->validate([
+            'last_name'         => 'required|string',
+            'first_name'        => 'required|string',
+            'email'             => 'required|email|unique:users,email,' . $id,
+            'profil_id'         => 'required|exists:profils,id',
+            'magasin_ids'       => 'nullable|array',
+            'magasin_ids.*'     => 'exists:magasins,id',
+            'access_right_ids'  => 'nullable|array',
+            'access_right_ids.*'=> 'exists:access_rights,id',
+        ]);
+        $this->userRepository->updated($id, $request->all());
+        return back()->with('success', 'Utilisateur mis à jour.');
+    }
+
+    public function webDestroy(int $id)
+    {
+        $this->userRepository->destroy($id);
+        return back()->with('success', 'Utilisateur supprimé.');
+    }
+
+    public function webChangeStatus(int $id)
+    {
+        $this->userRepository->changeStatus($id);
+        return back()->with('success', 'Statut mis à jour.');
     }
 
     //function get change by user id

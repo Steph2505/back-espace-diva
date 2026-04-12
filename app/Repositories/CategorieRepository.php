@@ -40,6 +40,8 @@ class CategorieRepository extends ResourceRepository
     //updated categegorie
     public function updated($id, $data = array())
     {
+        unset($data['_token']);
+        unset($data['_method']);
         return $this->model->where('id',$id)->update($data);
     }
 

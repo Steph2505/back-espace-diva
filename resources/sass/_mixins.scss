@@ -1,0 +1,43 @@
+// =============================================
+// ESPACE DIVA — Mixins SASS
+// =============================================
+@use 'sass:color';
+@use 'variables' as *;
+
+@mixin respond-to($bp) {
+    @if $bp == 'sm'  { @media (max-width: 576px)  { @content; } }
+    @if $bp == 'md'  { @media (max-width: 768px)  { @content; } }
+    @if $bp == 'lg'  { @media (max-width: 992px)  { @content; } }
+    @if $bp == 'xl'  { @media (max-width: 1200px) { @content; } }
+}
+
+@mixin flex-center {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+@mixin flex-between {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+@mixin card {
+    background: $white;
+    border-radius: $radius;
+    box-shadow: $shadow-sm;
+    padding: 1.25rem;
+}
+
+@mixin truncate {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@mixin badge-variant($color) {
+    background: rgba($color, 0.12);
+    color: color.adjust($color, $lightness: -8%);
+    border: 1px solid rgba($color, 0.25);
+}

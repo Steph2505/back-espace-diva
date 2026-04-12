@@ -1,0 +1,93 @@
+@use '../variables' as *;
+@use '../mixins' as *;
+
+.navbar {
+    height: $navbar-height;
+    background: $white;
+    box-shadow: $shadow-sm;
+    margin-left: $sidebar-width;
+    position: sticky;
+    top: 0;
+    z-index: 999;
+    @include flex-between;
+    padding: 0 1.5rem;
+    gap: 1rem;
+
+    &__left {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+    }
+
+    &__toggle {
+        display: none;
+        background: none;
+        border: none;
+        font-size: 1.2rem;
+        color: $dark;
+        cursor: pointer;
+
+        @include respond-to('lg') { display: block; }
+    }
+
+    &__search {
+        position: relative;
+
+        input {
+            padding: 0.4rem 0.75rem 0.4rem 2.25rem;
+            border: 1px solid #e0e0e0;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            width: 220px;
+            outline: none;
+            transition: $transition;
+
+            &:focus {
+                border-color: $primary;
+                box-shadow: 0 0 0 3px rgba($primary, 0.1);
+            }
+        }
+
+        i {
+            position: absolute;
+            left: 0.75rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #aaa;
+            font-size: 0.85rem;
+        }
+    }
+
+    &__right {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    &__user {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.35rem 0.75rem;
+        border-radius: 20px;
+        background: $bg;
+        cursor: pointer;
+        font-size: 0.85rem;
+        color: $dark;
+
+        &-avatar {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: $primary;
+            @include flex-center;
+            color: $white;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+    }
+
+    @include respond-to('lg') {
+        margin-left: 0;
+    }
+}

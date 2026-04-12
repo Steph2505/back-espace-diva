@@ -1,0 +1,68 @@
+@use '../variables' as *;
+@use '../mixins' as *;
+
+.ticket {
+    max-width: 320px;
+    margin: 0 auto;
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    color: #000;
+
+    &__header {
+        text-align: center;
+        padding-bottom: 0.75rem;
+        border-bottom: 1px dashed #000;
+        margin-bottom: 0.75rem;
+
+        h3 { font-size: 14px; font-weight: 700; margin: 0 0 0.25rem; }
+        p  { margin: 0.1rem 0; font-size: 11px; }
+    }
+
+    &__info {
+        margin-bottom: 0.75rem;
+        font-size: 11px;
+        line-height: 1.6;
+    }
+
+    &__separator {
+        border: none;
+        border-top: 1px dashed #000;
+        margin: 0.5rem 0;
+    }
+
+    &__line {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.5rem;
+        padding: 0.2rem 0;
+
+        &-name { flex: 1; }
+        &-qty  { width: 30px; text-align: center; }
+        &-prix { width: 70px; text-align: right; }
+    }
+
+    &__total {
+        border-top: 1px dashed #000;
+        padding-top: 0.5rem;
+        margin-top: 0.5rem;
+        font-weight: 700;
+        font-size: 13px;
+        display: flex;
+        justify-content: space-between;
+    }
+
+    &__footer {
+        text-align: center;
+        margin-top: 0.75rem;
+        padding-top: 0.75rem;
+        border-top: 1px dashed #000;
+        font-size: 11px;
+    }
+}
+
+@media print {
+    body * { visibility: hidden; }
+    .ticket, .ticket * { visibility: visible; }
+    .ticket { position: absolute; left: 0; top: 0; }
+    .no-print { display: none !important; }
+}

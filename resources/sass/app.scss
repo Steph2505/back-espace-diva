@@ -1,0 +1,192 @@
+// =============================================
+// ESPACE DIVA — Main Stylesheet
+// =============================================
+// @use rules MUST come first
+@use 'variables' as *;
+@use 'mixins' as *;
+
+// Partials — all @use before any rules
+@use 'layout/sidebar';
+@use 'layout/navbar';
+@use 'components/cards';
+@use 'components/badges';
+@use 'components/buttons';
+@use 'components/tables';
+@use 'components/forms';
+@use 'components/modals';
+@use 'components/alerts';
+@use 'components/ticket';
+
+// ---- Google Font ----
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+// ---- Reset ----
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+    font-family: $font;
+    font-size: $font-size;
+    line-height: $line-height;
+    background: $bg;
+    color: $dark;
+    -webkit-font-smoothing: antialiased;
+}
+
+a { color: $primary; text-decoration: none; transition: $transition; }
+a:hover { color: $primary-dark; }
+
+h1, h2, h3, h4, h5, h6 { font-weight: 600; line-height: 1.3; }
+
+img { max-width: 100%; height: auto; }
+
+// ---- Layout ----
+.main-wrapper {
+    margin-left: $sidebar-width;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    transition: $transition;
+
+    @include respond-to('lg') { margin-left: 0; }
+}
+
+.main-content {
+    flex: 1;
+    padding: 1.5rem;
+}
+
+.page-header {
+    @include flex-between;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+
+    &__title {
+        h1 { font-size: 1.35rem; color: $dark; margin: 0; }
+        p  { color: #888; font-size: 0.85rem; margin: 0.2rem 0 0; }
+    }
+}
+
+// ---- Mobile sidebar overlay ----
+.sidebar-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba($dark, 0.4);
+    z-index: 999;
+
+    @include respond-to('lg') {
+        &.active { display: block; }
+    }
+}
+
+// ---- Utilities ----
+.text-muted   { color: #888 !important; }
+.text-success { color: $success !important; }
+.text-danger  { color: $danger !important; }
+.text-warning { color: $warning !important; }
+.text-primary { color: $primary !important; }
+.fw-600 { font-weight: 600; }
+.fw-700 { font-weight: 700; }
+.fs-sm  { font-size: 0.8rem; }
+.mt-1   { margin-top: 0.5rem; }
+.mt-2   { margin-top: 1rem; }
+.mb-1   { margin-bottom: 0.5rem; }
+.mb-2   { margin-bottom: 1rem; }
+.d-flex { display: flex; }
+.align-center { align-items: center; }
+.gap-1  { gap: 0.5rem; }
+.gap-2  { gap: 1rem; }
+
+// ---- Grid columns ----
+.row { display: flex; flex-wrap: wrap; gap: 1.5rem; }
+.col-4  { flex: 0 0 calc(33.33% - 1rem); }
+.col-6  { flex: 0 0 calc(50% - 0.75rem); }
+.col-12 { flex: 0 0 100%; }
+
+@include respond-to('md') {
+    .col-4, .col-6, .col-12 { flex: 0 0 100%; }
+}
+
+// ---- Pagination ----
+.pagination {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    list-style: none;
+    padding: 0;
+    margin: 1rem 0 0;
+
+    .page-item .page-link {
+        display: block;
+        padding: 0.4rem 0.7rem;
+        border-radius: $radius-sm;
+        border: 1px solid #ddd;
+        color: $dark;
+        font-size: 0.85rem;
+        transition: $transition;
+        &:hover { background: $primary; color: $white; border-color: $primary; }
+    }
+
+    .page-item.active .page-link {
+        background: $primary;
+        color: $white;
+        border-color: $primary;
+    }
+
+    .page-item.disabled .page-link { color: #bbb; pointer-events: none; }
+}
+
+// ---- Autocomplete ----
+.autocomplete-wrapper { position: relative; }
+
+.autocomplete-list {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: $white;
+    border: 1px solid #ddd;
+    border-radius: $radius-sm;
+    box-shadow: $shadow;
+    z-index: 100;
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+.autocomplete-item {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.6rem 0.75rem;
+    cursor: pointer;
+    font-size: 0.875rem;
+    border-bottom: 1px solid #f5f5f5;
+    transition: background $transition;
+
+    &:hover { background: rgba($primary, 0.05); }
+    &:last-child { border-bottom: none; }
+}
+
+// ---- Caisse ----
+.caisse {
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    gap: 1.5rem;
+
+    @include respond-to('lg') { grid-template-columns: 1fr; }
+
+    &__left  { display: flex; flex-direction: column; gap: 1rem; overflow: hidden; }
+    &__right { display: flex; flex-direction: column; gap: 1rem; }
+
+    &__lines {
+        flex: 1;
+        overflow-y: auto;
+        min-height: 300px;
+        @include card;
+    }
+
+    &__total {
+        @include card;
+        border-top: 3px solid $primary;
+    }
+}

@@ -162,6 +162,90 @@ class CategorieController extends Controller
         }
     }
 
+    // === WEB METHODS ===
+
+    public function webIndex(Request $request)
+    {
+        return view('categories.index');
+    }
+
+    public function ajaxIndex(Request $request)
+    {
+        $categories = $this->categorieRepository->pagination($request->per_page ?: 50, $request->input('search'));
+
+        return response()->json([
+            'data' => $categories->getCollection()->map(fn($c) => [
+                'id'             => $c->id,
+                'entitled'       => $c->entitled,
+                'code'           => $c->code,
+                'articles_count' => $c->articles()->count(),
+            ]),
+            'meta' => [
+                'current_page' => $categories->currentPage(),
+                'last_page'    => $categories->lastPage(),
+                'per_page'     => $categories->perPage(),
+                'total'        => $categories->total(),
+            ],
+        ]);
+    }
+
+    public function ajaxSousCategories(Request $request)
+    {
+        $categorieId = $request->categorie_id;
+        if (!$categorieId) {
+            return response()->json([]);
+        }
+
+        $sousCategories = \App\Models\SousCategorie::where('categorie_id', $categorieId)
+            ->orderBy('entitled')
+            ->get(['id', 'entitled']);
+
+        return response()->json($sousCategories);
+    }
+
+    public function webStore(Request $request)
+    {
+        $request->validate(['entitled' => 'required|string|max:100', 'code' => 'required|string']);
+        $this->categorieRepository->created($request->all());
+        return back()->with('success', 'Catégorie créée avec succès.');
+    }
+
+    public function storeSousCategorie(Request $request)
+    {
+        $request->validate([
+            'categorie_id' => 'required|exists:categories,id',
+            'entitled'     => 'required|string|max:100',
+        ]);
+
+        $sousCategorie = \App\Models\SousCategorie::create([
+            'categorie_id' => $request->categorie_id,
+            'entitled'     => $request->entitled,
+        ]);
+
+        if ($request->expectsJson()) {
+            return response()->json(['id' => $sousCategorie->id, 'entitled' => $sousCategorie->entitled]);
+        }
+
+        return back()->with('success', 'Sous-catégorie créée.');
+    }
+
+    public function webUpdate(Request $request, int $id)
+    {
+        $request->validate(['entitled' => 'required|string|max:100', 'code' => 'required|string']);
+        $this->categorieRepository->updated($id, $request->all());
+        return back()->with('success', 'Catégorie mise à jour.');
+    }
+
+    public function webDestroy(int $id)
+    {
+        $cat = $this->categorieRepository->getById($id);
+        if ($cat && $cat->articles()->count() > 0) {
+            return back()->withErrors(['cat' => 'Impossible : des articles utilisent cette catégorie.']);
+        }
+        $this->categorieRepository->destroy($id);
+        return back()->with('success', 'Catégorie supprimée.');
+    }
+
     //function destroy categorie
     public function destroy($id_cat)
     {

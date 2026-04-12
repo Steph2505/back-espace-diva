@@ -50,6 +50,8 @@ class MagasinRepository extends ResourceRepository
     //updated categegorie
     public function updated($id, $data = array())
     {
+        unset($data['_token']);
+        unset($data['_method']);
         return $this->model->where('id',$id)->update($data);
     }
 
@@ -68,10 +70,10 @@ class MagasinRepository extends ResourceRepository
                 });
             }
             
-            if(isset($user->magasins)){
-                $magasin = $magasin->whereIn( 'id', json_decode($user->magasins) )->get();
+            if(isset($user->magasins) && $user->profils->code !== 'super_admin'){
+                $magasin = $magasin->whereIn( 'id', json_decode($user->magasins) )->paginate($limit);
             }else{
-                $magasin = $magasin->get();
+                $magasin = $magasin->paginate($limit);
             }
 
             return $magasin;

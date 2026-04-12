@@ -1,0 +1,72 @@
+@use "sass:color";
+@use '../variables' as *;
+@use '../mixins' as *;
+
+.card {
+    @include card;
+    margin-bottom: 1.5rem;
+
+    &__header {
+        @include flex-between;
+        margin-bottom: 1rem;
+        padding-bottom: 0.75rem;
+        border-bottom: 1px solid #f0f0f0;
+    }
+
+    &__title {
+        font-size: 0.95rem;
+        font-weight: 600;
+        color: $dark;
+        margin: 0;
+    }
+}
+
+// Stat cards (dashboard)
+.stat-card {
+    @include card;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    border-left: 4px solid $primary;
+
+    &--success { border-left-color: $success; .stat-card__icon { background: rgba($success, 0.1); color: $success; } }
+    &--warning { border-left-color: $warning; .stat-card__icon { background: rgba($warning, 0.1); color: $warning; } }
+    &--info    { border-left-color: $info;    .stat-card__icon { background: rgba($info, 0.1);    color: $info;    } }
+    &--danger  { border-left-color: $danger;  .stat-card__icon { background: rgba($danger, 0.1);  color: $danger;  } }
+
+    &__icon {
+        width: 52px;
+        height: 52px;
+        border-radius: $radius;
+        @include flex-center;
+        background: rgba($primary, 0.1);
+        color: $primary;
+        font-size: 1.4rem;
+        flex-shrink: 0;
+    }
+
+    &__body { flex: 1; min-width: 0; }
+
+    &__label {
+        font-size: 0.78rem;
+        color: #888;
+        margin: 0 0 0.2rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+
+    &__value {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: $dark;
+        margin: 0;
+        @include truncate;
+    }
+
+    &__trend {
+        font-size: 0.75rem;
+        color: $success;
+        margin-top: 0.15rem;
+        display: block;
+    }
+}

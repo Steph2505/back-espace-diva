@@ -19,9 +19,11 @@ class DatabaseSeeder extends Seeder
         //     'email' => 'test@example.com',
         // ]);
 
+        $this->call(ProfilSeeder::class);
+        $this->call(AccessRightSeeder::class);
         $this->call(UserSeeder::class);
-        $this->call(ProfilSeeders::class);
-        
+        $this->call(UniteSeeder::class);
+
         // $this->call(ArticleSeeder::class);
     }
 }

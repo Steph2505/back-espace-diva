@@ -15,7 +15,12 @@ class Article extends Model
 
     protected $table = 'articles';
 
-    protected $fillable = ['categorie_id', 'code', 'couleur', 'description', 'entitled', 'type_stock', 'user_id', 'updated_at'];
+    protected $fillable = [
+        'categorie_id', 'sous_categorie_id', 'code', 'couleur', 'description', 'entitled',
+        'type_stock', 'user_id', 'prix_achat', 'prix_vente_detail',
+        'prix_vente_gros', 'code_barre', 'image', 'unite', 'qte_alert',
+        'commission_percent',
+    ];
     
     public function users(): BelongsTo
     {
@@ -23,9 +28,14 @@ class Article extends Model
     }
 
     
-    public function categories():BelongsTo
+    public function categories(): BelongsTo
     {
-        return $this->belongsTo(Categorie::class,'categorie_id');
+        return $this->belongsTo(Categorie::class, 'categorie_id');
+    }
+
+    public function sousCategorie(): BelongsTo
+    {
+        return $this->belongsTo(SousCategorie::class, 'sous_categorie_id');
     }
 
     // public function magasins(): BelongsToMany
@@ -43,9 +53,23 @@ class Article extends Model
         return $this->HasMany(Line_operation::class);
     }
 
-    // Relation avec les stocks
-    public function stocks()
+    public function stocks(): HasMany
     {
         return $this->hasMany(Stock::class);
+    }
+
+    public function lignesVente(): HasMany
+    {
+        return $this->hasMany(LigneVente::class);
+    }
+
+    public function lignesApprovisionnement(): HasMany
+    {
+        return $this->hasMany(LigneApprovisionnement::class);
+    }
+
+    public function mouvements(): HasMany
+    {
+        return $this->hasMany(MouvementStock::class);
     }
 }

@@ -1,0 +1,61 @@
+@use '../variables' as *;
+@use '../mixins' as *;
+
+.table-wrapper {
+    overflow-x: auto;
+    border-radius: $radius;
+    box-shadow: $shadow-sm;
+    background: $white;
+}
+
+.table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+
+    thead {
+        background: $bg;
+
+        th {
+            padding: 0.75rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            color: #555;
+            font-size: 0.78rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            border-bottom: 2px solid #e8e8e8;
+            white-space: nowrap;
+        }
+    }
+
+    tbody {
+        tr {
+            border-bottom: 1px solid #f0f0f0;
+            transition: background $transition;
+
+            &:hover { background: rgba($primary, 0.02); }
+            &:last-child { border-bottom: none; }
+        }
+
+        td {
+            padding: 0.75rem 1rem;
+            color: $dark;
+            vertical-align: middle;
+        }
+    }
+
+    &--sm {
+        thead th { padding: 0.5rem 0.75rem; }
+        tbody td { padding: 0.5rem 0.75rem; }
+    }
+}
+
+.table-empty {
+    text-align: center;
+    padding: 3rem;
+    color: #aaa;
+
+    i { font-size: 2.5rem; display: block; margin-bottom: 0.75rem; }
+    p { margin: 0; font-size: 0.9rem; }
+}

@@ -225,6 +225,59 @@ class MagasinController extends Controller
         }
     }
 
+    // === WEB METHODS ===
+
+    public function webIndex(Request $request)
+    {
+        return view('magasins.index');
+    }
+
+    public function ajaxIndex(Request $request)
+    {
+        $magasins = $this->magasinRepository->pagination($request->per_page ?: 20, $request->search);
+
+        return response()->json([
+            'data' => $magasins->getCollection()->map(fn($m) => [
+                'id'          => $m->id,
+                'entitled'    => $m->entitled,
+                'localisation'=> $m->localisation,
+                'description' => $m->description,
+            ]),
+            'meta' => [
+                'current_page' => $magasins->currentPage(),
+                'last_page'    => $magasins->lastPage(),
+                'per_page'     => $magasins->perPage(),
+                'total'        => $magasins->total(),
+            ],
+        ]);
+    }
+
+    public function webStore(Request $request)
+    {
+        $request->validate([
+            'entitled'     => 'required|string',
+            'localisation' => 'required|string',
+        ]);
+        $this->magasinRepository->created($request->all());
+        return back()->with('success', 'Magasin créé avec succès.');
+    }
+
+    public function webUpdate(Request $request, int $id)
+    {
+        $request->validate([
+            'entitled'     => 'required|string',
+            'localisation' => 'required|string',
+        ]);
+        $this->magasinRepository->updated($id, $request->all());
+        return back()->with('success', 'Magasin mis à jour.');
+    }
+
+    public function webDestroy(int $id)
+    {
+        $this->magasinRepository->destroy($id);
+        return back()->with('success', 'Magasin supprimé.');
+    }
+
     //function destroy magasin
     public function destroy($id_mag)
     {

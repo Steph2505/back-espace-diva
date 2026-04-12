@@ -6,6 +6,7 @@ use Exception;
 use Illuminate\Http\Request;
 use App\Repositories\ArticleRepository;
 use App\Repositories\CategorieRepository;
+use App\Models\Unite;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
@@ -109,7 +110,7 @@ class ArticleController extends Controller
     }
 
 
-    public function create(Request $request){
+    public function create(){
         try {
             $category = $this->categorieRepository->getAll();
             return response()->json([
@@ -259,6 +260,110 @@ class ArticleController extends Controller
         }
     }
 
+    // === WEB METHODS ===
+
+    public function webIndex(Request $request)
+    {
+        $categories = $this->categorieRepository->getAll();
+        return view('articles.index', compact('categories'));
+    }
+
+    public function ajaxIndex(Request $request)
+    {
+        $perPage  = $request->per_page ?: 20;
+        $articles = $this->articleRepository->pagination($request->search, $perPage);
+
+        return response()->json([
+            'data' => $articles->getCollection()->map(fn($a) => [
+                'id'               => $a->id,
+                'entitled'         => $a->entitled,
+                'code'             => $a->code,
+                'categorie'        => $a->categories->name ?? '—',
+                'categorie_id'     => $a->categorie_id,
+                'couleur'          => $a->couleur,
+                'unite'            => $a->unite,
+                'prix_vente_detail'=> (float) $a->prix_vente_detail,
+                'prix_vente_gros'  => (float) $a->prix_vente_gros,
+                'prix_achat'       => (float) $a->prix_achat,
+                'type_stock'       => $a->type_stock,
+                'qte_alert'        => $a->qte_alert,
+            ]),
+            'meta' => [
+                'current_page' => $articles->currentPage(),
+                'last_page'    => $articles->lastPage(),
+                'per_page'     => $articles->perPage(),
+                'total'        => $articles->total(),
+            ],
+        ]);
+    }
+
+    public function webCreate()
+    {
+        $categories = $this->categorieRepository->getAll();
+        $unites     = Unite::orderBy('nom')->get();
+        return view('articles.create', compact('categories', 'unites'));
+    }
+
+    public function webStore(Request $request)
+    {
+        $request->validate([
+            'entitled'         => 'required|string',
+            'code'             => 'required|string',
+            'categorie_id'     => 'required|exists:categories,id',
+            'sous_categorie_id'=> 'nullable|exists:sous_categories,id',
+            'type_stock'       => 'required',
+        ]);
+
+        $data = $request->all();
+        if ($request->hasFile('image')) {
+            $data['image'] = $request->file('image')->store('articles', 'public');
+        }
+
+        $this->articleRepository->created($data);
+        return redirect()->route('articles.index')->with('success', 'Article créé avec succès.');
+    }
+
+    public function webEdit(int $id)
+    {
+        $article    = $this->articleRepository->getById($id);
+        $categories = $this->categorieRepository->getAll();
+        $unites     = Unite::orderBy('nom')->get();
+        return view('articles.edit', compact('article', 'categories', 'unites'));
+    }
+
+    public function webUpdate(Request $request, int $id)
+    {
+        $request->validate([
+            'entitled'    => 'required|string',
+            'code'        => 'required|string',
+            'categorie_id'=> 'required|exists:categories,id',
+        ]);
+
+        $data = $request->all();
+        if ($request->hasFile('image')) {
+            $data['image'] = $request->file('image')->store('articles', 'public');
+        }
+
+        $this->articleRepository->updated($id, $data);
+        return redirect()->route('articles.index')->with('success', 'Article mis à jour.');
+    }
+
+    public function webDestroy(int $id)
+    {
+        $this->articleRepository->destroy($id);
+        return redirect()->route('articles.index')->with('success', 'Article supprimé.');
+    }
+
+    public function ajaxSearch(Request $request)
+    {
+        return response()->json(
+            $this->articleRepository->search(
+                $request->get('search', ''),
+                $request->get('magasin')
+            )
+        );
+    }
+
     //function destroy article
     public function destroy($id_art)
     {
@@ -268,8 +373,8 @@ class ArticleController extends Controller
 
             if ($article) {
 
-                if ( 1 > count($article->magasins)) { // Attaché à aucun article supprimer
-                    $article = $this->articleRepository->destroy($id_art);
+                if (count($article->magasins) < 1) { // Attaché à aucun magasin, on peut supprimer
+                    $this->articleRepository->destroy($id_art);
                     return response()->json([
                         "success" => true,
                         "message" => "Article supprimé avec success !!!",

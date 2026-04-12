@@ -12,6 +12,8 @@ class Access_right extends Model
 
     protected $table = 'access_rights';
 
+    protected $guarded = ['id'];
+
     public function users(): BelongsToMany
     {
         return $this->belongsToMany(User::class);

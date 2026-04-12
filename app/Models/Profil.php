@@ -12,6 +12,8 @@ class Profil extends Model
 
     protected $table = 'profils';
 
+    protected $guarded = ['id'];
+
     public function users():HasMany
     {
         return $this->hasMany(User::class);

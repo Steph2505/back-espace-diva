@@ -1,87 +1,42 @@
 <?php
 
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\UserController;
-use App\Http\Controllers\ArticleController;
-use App\Http\Controllers\CategorieController;
-use App\Http\Controllers\MagasinController;
-use App\Http\Controllers\OperationController;
 use App\Http\Controllers\LoginController;
+use App\Http\Controllers\ArticleController;
+use App\Http\Controllers\ClientController;
+use App\Http\Controllers\StockController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\VenteController;
+use App\Http\Controllers\UserController;
+use App\Http\Controllers\MagasinController;
+use App\Http\Controllers\CategorieController;
+use App\Http\Controllers\FournisseurController;
+use App\Http\Controllers\ApprovisionnementController;
+use App\Http\Controllers\TransfertController;
 
-/*
-|--------------------------------------------------------------------------
-| API Routes
-|--------------------------------------------------------------------------
-|
-| Here is where you can register API routes for your application. These
-| routes are loaded by the RouteServiceProvider and all of them will
-| be assigned to the "api" middleware group. Make something great!
-|
-*/
-
-Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
-    return $request->user();
-});
-
-// Route::get('/login')->controller(UserController::class, 'login')->name('login');
-Route::match(['post', 'options'], '/login',[LoginController::class, 'login']);
+// ─── Auth API (legacy + mobile) ───────────────────────────────────────────────
+Route::post('/login',           [LoginController::class, 'login']);
 Route::post('/forget-password', [LoginController::class, 'forgetPassword']);
-Route::post('/reset-password', [LoginController::class, 'resetPassword']);
+Route::post('/reset-password',  [LoginController::class, 'resetPassword']);
 
-// Route::get('/login', function () {
-//     return response()->json(['message' => 'Non authentifié'], 401);
-// })->name('login');
-
-Route::prefix('/user_back')->controller(UserController::class)->group(function (){
-    Route::get('/profils','profilAll')->name('profilAll');
-    Route::get('/{search?}','index')->name('index');
-    Route::get('/create','create')->name('create');
-    Route::post('store','store')->name('store');
-    Route::put('update/{id}','update')->name('update');
-    Route::get('show/{id}','show')->name('show');
-    Route::get('changeStatus/{id}','changeStatus')->name('changeStatus');
-    Route::get('destroy/{id}','destroy')->name('destroy');
+// ─── Endpoints AJAX (utilisés par Alpine.js dans les vues Blade) ──────────────
+// Ces routes sont appelées depuis le navigateur avec la session active
+Route::middleware(['web', 'auth'])->group(function () {
+    Route::get('/ajax/articles',              [ArticleController::class,         'ajaxSearch'])->name('ajax.articles');
+    Route::get('/ajax/articles/index',        [ArticleController::class,         'ajaxIndex'])->name('ajax.articles.index');
+    Route::get('/ajax/clients',               [ClientController::class,          'ajaxSearch'])->name('ajax.clients');
+    Route::get('/ajax/clients/index',         [ClientController::class,          'ajaxIndex'])->name('ajax.clients.index');
+    Route::get('/ajax/stock/{magasin}',       [StockController::class,           'ajaxStock'])->name('ajax.stock');
+    Route::get('/ajax/stock/index',           [StockController::class,           'ajaxIndex'])->name('ajax.stock.index');
+    Route::get('/ajax/stock/mouvements',      [StockController::class,           'ajaxMouvements'])->name('ajax.stock.mouvements');
+    Route::get('/ajax/dashboard/stats',       [DashboardController::class,       'ajaxStats'])->name('ajax.dashboard');
+    Route::get('/ajax/stock/alertes',         [StockController::class,           'alertes'])->name('ajax.alertes');
+    Route::get('/ajax/ventes',                [VenteController::class,           'index'])->name('ajax.ventes');
+    Route::get('/ajax/users/index',           [UserController::class,            'ajaxIndex'])->name('ajax.users.index');
+    Route::get('/ajax/magasins/index',        [MagasinController::class,         'ajaxIndex'])->name('ajax.magasins.index');
+    Route::get('/ajax/categories/index',      [CategorieController::class,       'ajaxIndex'])->name('ajax.categories.index');
+    Route::get('/ajax/fournisseurs/index',    [FournisseurController::class,     'ajaxIndex'])->name('ajax.fournisseurs.index');
+    Route::get('/ajax/approvisionnements',    [ApprovisionnementController::class,'ajaxIndex'])->name('ajax.appros.index');
+    Route::get('/ajax/transferts',            [TransfertController::class,       'ajaxIndex'])->name('ajax.transferts.index');
+    Route::get('/ajax/categories/sous',       [CategorieController::class,       'ajaxSousCategories'])->name('ajax.sous_categories');
 });
-
-Route::prefix('/categ_back')->controller(CategorieController::class)->group(function(){
-    Route::get('/show/{id}','show')->name('show');
-    Route::get('/{limit}/{search?}','index')->name('index');
-    Route::post('/store','store')->name('store');
-    Route::put('/update/{id}','update')->name('update');
-    Route::delete('/destroy/{id}','destroy')->name('destroy');
-});
-
-Route::prefix('/magasin_back')->controller(MagasinController::class)->group(function(){
-    Route::get('/show/{id}','show')->name('show');
-    Route::get('/create','create')->name('create');
-    Route::get('/{limit?}/{search?}','index')->name('index');
-    Route::get('/all','getAll')->name('getAll');
-    Route::post('/store','store')->name('store');
-    Route::put('/update/{id}','update')->name('update');
-    Route::delete('/destroy/{id}','destroy')->name('destroy');
-});
-
-Route::prefix('/article_back')->controller(ArticleController::class)->group(function(){
-    Route::get('/show/{id}','show')->name('show');
-    Route::get('/get_articles','getArticles')->name('getArticles');
-    Route::get('/create','create')->name('create');
-    Route::get('/{search?}/{per_page?}','index')->name('index');
-    Route::post('/store','store')->name('store');
-    Route::put('/update/{id}','update')->name('update');
-    Route::delete('/destroy/{id}','destroy')->name('destroy');
-});
-
-Route::prefix('/operation_back')->controller(OperationController::class)->group(function(){
-    Route::get('/show/{id}','show')->name('show');
-    Route::get('articleInStock/{magasin_id?}','articleInStock')->name('articleInStock');
-    Route::get('getStock/{magasin?}/{search?}','getStock')->name('getStock');
-    Route::get('/{search?}/{per_page?}/{page?}/{type?}','index')->name('index');
-    Route::get('getAjaxArticle/{magasin}/{search}','getAjaxArticle')->name('getArticle');
-    Route::post('/store','store')->name('store');
-    Route::put('/update/{id}','update')->name('update');
-    Route::delete('/destroy/{id}','destroy')->name('destroy');
-});
-
-Route::middleware('auth:sanctum')->get('/dashboard', [DashboardController::class, 'index']);

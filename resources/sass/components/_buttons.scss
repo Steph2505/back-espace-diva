@@ -1,0 +1,75 @@
+@use "sass:color";
+@use '../variables' as *;
+@use '../mixins' as *;
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.5rem 1rem;
+    border-radius: $radius-sm;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: $transition;
+    text-decoration: none;
+    line-height: 1.4;
+
+    &:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    &--primary {
+        background: $primary;
+        color: $white;
+        border-color: $primary;
+        &:hover { background: $primary-dark; border-color: $primary-dark; color: $white; }
+    }
+
+    &--secondary {
+        background: $secondary;
+        color: $white;
+        border-color: $secondary;
+        &:hover { background: color.adjust($secondary, $lightness: -8%); border-color: color.adjust($secondary, $lightness: -8%); color: $white; }
+    }
+
+    &--success {
+        background: $success;
+        color: $white;
+        border-color: $success;
+        &:hover { background: color.adjust($success, $lightness: -8%); color: $white; }
+    }
+
+    &--danger {
+        background: $danger;
+        color: $white;
+        border-color: $danger;
+        &:hover { background: color.adjust($danger, $lightness: -8%); color: $white; }
+    }
+
+    &--outline {
+        background: transparent;
+        color: $primary;
+        border-color: $primary;
+        &:hover { background: $primary; color: $white; }
+    }
+
+    &--outline-danger {
+        background: transparent;
+        color: $danger;
+        border-color: $danger;
+        &:hover { background: $danger; color: $white; }
+    }
+
+    &--ghost {
+        background: transparent;
+        color: $dark;
+        border-color: transparent;
+        &:hover { background: $bg; }
+    }
+
+    &--sm { padding: 0.3rem 0.65rem; font-size: 0.8rem; }
+    &--lg { padding: 0.65rem 1.4rem; font-size: 1rem; }
+    &--block { width: 100%; justify-content: center; }
+
+    i { font-size: 0.85em; }
+}

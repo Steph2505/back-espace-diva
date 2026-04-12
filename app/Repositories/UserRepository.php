@@ -5,6 +5,8 @@ use Illuminate\Http\Request;
 use App\Repositories\ResourceRepository;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class UserRepository extends ResourceRepository
 {
@@ -15,13 +17,13 @@ class UserRepository extends ResourceRepository
     //Get user by Id
     public function getById($id)
     {
-        return $this->model->with('profils')->where('id',$id)->first();
+        return $this->model->with('profils', 'magasins')->where('id',$id)->first();
     }
 
     //Get all user
     public function getAll()
     {
-        return $this->model->with('profils')->get();
+        return $this->model->with('profils', 'magasins')->get();
     }
 
     
@@ -36,7 +38,24 @@ class UserRepository extends ResourceRepository
         $user->email = $data['email'];
         $user->phone = $data['phone'];
         $user->profil_id = $data['profil_id'];
-        $user->magasins = json_encode($data['magasins']);
+        // Générer un mot de passe aléatoire sécurisé
+        $password = Str::password(12, symbols: true);
+        $user->password = Hash::make($password);
+        $user->save();
+
+        // Stocker le mot de passe en clair temporairement pour affichage
+        $user->plain_password = $password;
+
+        // Associer les magasins via la table pivot
+        if (isset($data['magasin_ids']) && is_array($data['magasin_ids'])) {
+            $user->magasins()->attach($data['magasin_ids']);
+        }
+
+        // Associer les droits d'accès
+        if (isset($data['access_right_ids']) && is_array($data['access_right_ids'])) {
+            $user->access_rights()->sync($data['access_right_ids']);
+        }
+
         return $user;
     }
 
@@ -50,15 +69,30 @@ class UserRepository extends ResourceRepository
         $user->email = $data['email'];
         $user->phone = $data['phone'];
         $user->profil_id = $data['profil_id'];
-        $user->magasins = json_encode($data['magasins']);
-        return $user->save();
+        $user->save();
+
+        // Mettre à jour les magasins associés
+        if (isset($data['magasin_ids']) && is_array($data['magasin_ids'])) {
+            $user->magasins()->sync($data['magasin_ids']);
+        } else {
+            $user->magasins()->sync([]);
+        }
+
+        // Mettre à jour les droits d'accès
+        if (isset($data['access_right_ids']) && is_array($data['access_right_ids'])) {
+            $user->access_rights()->sync($data['access_right_ids']);
+        } else {
+            $user->access_rights()->sync([]);
+        }
+
+        return true;
     }
 
     //Listing users with pagination
-    public function pagination($search = null){
+    public function pagination($search = null, $perPage = 10){
 
         try {
-            $users = $this->model->with('profils');
+            $users = $this->model->with(['profils', 'magasins']);
     
             if(isset($users)){
     
@@ -68,7 +102,7 @@ class UserRepository extends ResourceRepository
                     });
                 }
                 
-                $users = $users->get();
+                $users = $users->paginate($perPage);
                 
                 return $users;
             }

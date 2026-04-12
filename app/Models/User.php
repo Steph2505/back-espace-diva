@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -10,66 +9,47 @@ use Laravel\Sanctum\HasApiTokens;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 class User extends Authenticatable
 {
-
     use HasApiTokens, HasFactory, Notifiable;
-
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var array<int, string>
-     */
 
     protected $table = 'users';
 
-    protected $guarded = [
-         'id',
-    ];
-    
+    protected $guarded = ['id'];
+
     protected $fillable = [
-        'name',
-        'email',
-        'password',
+        'name', 'first_name', 'last_name', 'email', 'password',
+        'phone', 'profil_id', 'status', 'magasin_id',
     ];
 
-    /**
-     * The attributes that should be hidden for serialization.
-     *
-     * @var array<int, string>
-     */
     protected $hidden = [
         'password',
         'remember_token',
     ];
 
-    /**
-     * The attributes that should be cast.
-     *
-     * @var array<string, string>
-     */
     protected $casts = [
         'email_verified_at' => 'datetime',
-        'password' => 'hashed',
+        'password'          => 'hashed',
+        'status'            => 'boolean',
     ];
 
-    // 
-    public function profils():BelongsTo
+    // ─── Relations ────────────────────────────────────────────────────────────
+
+    public function profils(): BelongsTo
     {
         return $this->belongsTo(Profil::class, 'profil_id');
     }
-
 
     public function access_rights(): BelongsToMany
     {
         return $this->belongsToMany(Access_right::class);
     }
 
-    //** Un utilisaleur peut gérer plusieurs magasins */
-    public function magasins(): HasMany
+    public function magasins(): BelongsToMany
     {
-        return $this->hasMany(Magasin::class, 'magasin_id');
+        return $this->belongsToMany(Magasin::class, 'user_magasin', 'user_id', 'magasin_id');
     }
 
     public function operations(): HasMany
@@ -77,9 +57,77 @@ class User extends Authenticatable
         return $this->hasMany(Operation::class, 'user_id');
     }
 
-    //** Un utilisaleur peut gérer plusieurs articles */
     public function articles(): HasMany
     {
-        return $this->HasMany(Article::class, 'article_id');
+        return $this->hasMany(Article::class, 'user_id');
+    }
+
+    public function ventes(): HasMany
+    {
+        return $this->hasMany(Vente::class, 'user_id');
+    }
+
+    public function paiements(): HasMany
+    {
+        return $this->hasMany(Paiement::class, 'user_id');
+    }
+
+    // ─── Helpers de rôle ──────────────────────────────────────────────────────
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->profils?->code === 'super_admin';
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->profils?->code === 'admin';
+    }
+
+    public function isGestionnaire(): bool
+    {
+        return $this->profils?->code === 'gestionnaire';
+    }
+
+    public function hasRole(string $role): bool
+    {
+        return $this->profils?->code === $role;
+    }
+
+    public function hasAnyRole(array $roles): bool
+    {
+        return in_array($this->profils?->code, $roles);
+    }
+
+    /**
+     * Retourne les IDs des magasins accessibles.
+     * Super admin → tous les magasins.
+     */
+    public function getMagasinsIds(): Collection
+    {
+        if ($this->isSuperAdmin()) {
+            return Magasin::pluck('id');
+        }
+
+        return $this->magasins()->pluck('magasins.id');
+    }
+
+    /**
+     * Vérifie si l'utilisateur peut accéder à un magasin donné.
+     */
+    public function canAccessMagasin(int $magasinId): bool
+    {
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
+        return $this->magasins()->where('magasins.id', $magasinId)->exists();
+    }
+
+    // ─── Accesseurs ───────────────────────────────────────────────────────────
+
+    public function getFullNameAttribute(): string
+    {
+        return trim(($this->first_name ?? '') . ' ' . ($this->last_name ?? $this->name ?? ''));
     }
 }
