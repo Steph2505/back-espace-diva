@@ -20,4 +20,18 @@ class Fournisseur extends Model
     {
         return $this->hasMany(Approvisionnement::class);
     }
+
+    /**
+     * Raison pour laquelle le fournisseur ne peut pas être supprimé (null = suppression possible).
+     * Un fournisseur lié à des approvisionnements est conservé : sa suppression effacerait
+     * le fournisseur de l'historique de ces approvisionnements.
+     */
+    public function deleteBlocker(): ?string
+    {
+        $n = $this->approvisionnements_count ?? $this->approvisionnements()->count();
+
+        return $n > 0
+            ? 'Ce fournisseur est lié à ' . $n . ' approvisionnement' . ($n > 1 ? 's' : '') . '.'
+            : null;
+    }
 }

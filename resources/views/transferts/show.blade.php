@@ -13,66 +13,51 @@
     <div class="row">
         <div class="col-8">
             <div class="card">
-                <h5 class="card__title" style="margin-bottom:1rem">Informations</h5>
+                <h5 class="card__title mb-2">Informations</h5>
+                <dl class="info-grid">
+                    <div><dt>Magasin source</dt><dd>{{ $transfert->magasinSource->entitled }}</dd></div>
+                    <div><dt>Magasin destination</dt><dd>{{ $transfert->magasinDestination->entitled }}</dd></div>
+                    <div><dt>Initié par</dt><dd>{{ $transfert->user->name ?? '—' }}</dd></div>
+                    <div><dt>Date</dt><dd>{{ $transfert->created_at->format('d/m/Y H:i') }}</dd></div>
+                    @if($transfert->statut === 'confirmé' && $transfert->confirmedBy)
+                    <div><dt>Confirmé par</dt><dd>{{ $transfert->confirmedBy->name }}</dd></div>
+                    <div><dt>Confirmé le</dt><dd>{{ $transfert->confirmed_at->format('d/m/Y H:i') }}</dd></div>
+                    @endif
+                    @if($transfert->notes)
+                    <div class="info-grid__wide"><dt>Notes</dt><dd>{{ $transfert->notes }}</dd></div>
+                    @endif
+                </dl>
+            </div>
 
-                <div class="form-row form-row--2">
-                    <div class="form-group">
-                        <label>Article</label>
-                        <input type="text" class="form-control" value="{{ $transfert->article->entitled }} ({{ $transfert->article->code }})" readonly>
-                    </div>
-                    <div class="form-group">
-                        <label>Quantité</label>
-                        <input type="text" class="form-control" value="{{ $transfert->quantite }} {{ $transfert->article->unite }}" readonly>
-                    </div>
-                </div>
-
-                <div class="form-row form-row--2">
-                    <div class="form-group">
-                        <label>Magasin source</label>
-                        <input type="text" class="form-control" value="{{ $transfert->magasinSource->entitled }}" readonly>
-                    </div>
-                    <div class="form-group">
-                        <label>Magasin destination</label>
-                        <input type="text" class="form-control" value="{{ $transfert->magasinDestination->entitled }}" readonly>
-                    </div>
-                </div>
-
-                <div class="form-row form-row--2">
-                    <div class="form-group">
-                        <label>Initié par</label>
-                        <input type="text" class="form-control" value="{{ $transfert->user->name ?? '—' }}" readonly>
-                    </div>
-                    <div class="form-group">
-                        <label>Date</label>
-                        <input type="text" class="form-control" value="{{ $transfert->created_at->format('d/m/Y H:i') }}" readonly>
-                    </div>
-                </div>
-
-                @if($transfert->notes)
-                <div class="form-group">
-                    <label>Notes</label>
-                    <textarea class="form-control" rows="2" readonly>{{ $transfert->notes }}</textarea>
-                </div>
-                @endif
-
-                @if($transfert->statut === 'confirmé' && $transfert->confirmedBy)
-                <div class="form-row form-row--2" style="margin-top:.5rem">
-                    <div class="form-group">
-                        <label>Confirmé par</label>
-                        <input type="text" class="form-control" value="{{ $transfert->confirmedBy->name }}" readonly>
-                    </div>
-                    <div class="form-group">
-                        <label>Confirmé le</label>
-                        <input type="text" class="form-control" value="{{ $transfert->confirmed_at->format('d/m/Y H:i') }}" readonly>
-                    </div>
-                </div>
-                @endif
+            <div class="table-wrapper">
+                <table class="table">
+                    <thead>
+                        <tr><th>Article</th><th>Code</th><th class="cell-num">Quantité</th></tr>
+                    </thead>
+                    <tbody>
+                        @forelse($transfert->lignes as $l)
+                        <tr>
+                            <td><strong>{{ $l->article->entitled }}</strong></td>
+                            <td><code style="font-size:.8rem">{{ $l->article->code }}</code></td>
+                            <td class="cell-num">{{ $l->quantite }} {{ $l->article->unite }}</td>
+                        </tr>
+                        @empty
+                        <tr><td colspan="3" class="table-empty"><p>Aucun article.</p></td></tr>
+                        @endforelse
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="2" class="cell-num" style="padding:.75rem 1rem;font-weight:700">TOTAL ({{ $transfert->lignes->count() }} article{{ $transfert->lignes->count() > 1 ? 's' : '' }})</td>
+                            <td class="cell-num text-primary" style="padding:.75rem 1rem;font-weight:700">{{ $transfert->lignes->sum('quantite') }} unité(s)</td>
+                        </tr>
+                    </tfoot>
+                </table>
             </div>
         </div>
 
         <div class="col-4">
             <div class="card">
-                <h5 class="card__title" style="margin-bottom:1rem">Statut</h5>
+                <h5 class="card__title mb-2">Statut</h5>
 
                 <div style="text-align:center;padding:1.5rem 0">
                     @if($transfert->statut === 'en_attente')
@@ -95,17 +80,21 @@
 
                 @if($transfert->statut === 'en_attente')
                 <div style="display:flex;flex-direction:column;gap:.5rem">
-                    <form method="POST" action="{{ route('transferts.confirmer', $transfert->id) }}">
+                    <form method="POST" action="{{ route('transferts.confirmer', $transfert->id) }}"
+                          data-confirm="Confirmer la réception de {{ $transfert->lignes->count() }} article{{ $transfert->lignes->count() > 1 ? 's' : '' }} ({{ $transfert->lignes->sum('quantite') }} unité(s)) dans « {{ $transfert->magasinDestination->entitled }} » ? Le stock de ce magasin sera augmenté. Cette action est irréversible."
+                          data-confirm-title="Confirmer la réception" data-confirm-label="Confirmer la réception"
+                          data-confirm-color="success" data-confirm-icon="fas fa-check">
                         @csrf
-                        <button type="submit" class="btn btn--primary" style="width:100%"
-                                onclick="return confirm('Confirmer la réception du stock ?')">
+                        <button type="submit" class="btn btn--primary btn--block">
                             <i class="fas fa-check"></i> Confirmer la réception
                         </button>
                     </form>
-                    <form method="POST" action="{{ route('transferts.annuler', $transfert->id) }}">
+                    <form method="POST" action="{{ route('transferts.annuler', $transfert->id) }}"
+                          data-confirm="Annuler ce transfert ? Les quantités seront restituées au stock de « {{ $transfert->magasinSource->entitled }} »."
+                          data-confirm-title="Annuler le transfert" data-confirm-label="Annuler le transfert"
+                          data-confirm-color="danger" data-confirm-icon="fas fa-times">
                         @csrf
-                        <button type="submit" class="btn btn--outline-danger" style="width:100%"
-                                onclick="return confirm('Annuler ce transfert et restituer le stock ?')">
+                        <button type="submit" class="btn btn--outline-danger btn--block">
                             <i class="fas fa-times"></i> Annuler le transfert
                         </button>
                     </form>

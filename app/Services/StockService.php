@@ -13,9 +13,13 @@ class StockService
      */
     public function getOrCreateStock(int $articleId, int $magasinId): Stock
     {
+        // Le seuil de la ligne de stock reprend le seuil d'alerte de l'article (5 par défaut s'il n'en a pas)
+        $seuil = \App\Models\Article::whereKey($articleId)->value('qte_alert');
+        $seuil = is_numeric($seuil) ? (int) $seuil : 5;
+
         return Stock::firstOrCreate(
             ['article_id' => $articleId, 'magasin_id' => $magasinId],
-            ['qty_stock' => 0, 'qty_min' => 5, 'qty_max' => 500]
+            ['qty_stock' => 0, 'qty_min' => $seuil, 'qty_max' => 500]
         );
     }
 
@@ -124,12 +128,16 @@ class StockService
     /**
      * Articles en alerte pour une liste de magasins (accès multi-magasins).
      */
-    public function getAlertesPourMagasins(array $magasinIds = [])
+    /**
+     * Alertes pour une liste de magasins. null = tous les magasins ; tableau vide = aucun
+     * (un utilisateur sans magasin ne doit voir aucune alerte, et non pas toutes).
+     */
+    public function getAlertesPourMagasins(?array $magasinIds = null)
     {
         $query = Stock::with(['article.categories', 'magasin'])
             ->whereRaw('qty_stock <= qty_min');
 
-        if (!empty($magasinIds)) {
+        if ($magasinIds !== null) {
             $query->whereIn('magasin_id', $magasinIds);
         }
 

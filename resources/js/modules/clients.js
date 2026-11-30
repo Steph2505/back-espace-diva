@@ -53,18 +53,52 @@ export function clientsSearch() {
             this.$dispatch('open-modal', 'modal-edit-client');
         },
 
-        async supprimerClient(id) {
+        flash: '',
+
+        async supprimerClient(c) {
+            const nom = ((c.nom || '') + ' ' + (c.prenom || '')).trim();
+
+            // Client avec des ventes : on explique tout de suite, sans demander de confirmation
+            if (c.delete_blocker) {
+                await this.$alert({ title: 'Suppression impossible', message: c.delete_blocker, icon: 'fas fa-ban' });
+                return;
+            }
+
+            const ok = await this.$confirm({
+                title: 'Supprimer le client',
+                message: `Voulez-vous supprimer « ${nom} » ? Cette action est irréversible.`,
+                confirmLabel: 'Supprimer', color: 'danger', icon: 'fas fa-trash',
+            });
+            if (!ok) return;
+
             const token = document.querySelector('meta[name="csrf-token"]')?.content;
-            await fetch(`/clients/${id}`, {
+            const res = await fetch(`/clients/${c.id}`, {
                 method: 'POST',
-                headers: { 'X-CSRF-TOKEN': token, 'Content-Type': 'application/x-www-form-urlencoded' },
+                headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
                 body: '_method=DELETE&_token=' + encodeURIComponent(token),
             });
+
+            if (res.ok) {
+                this.flash = `Client « ${nom} » supprimé.`;
+                setTimeout(() => this.flash = '', 3500);
+            } else {
+                const data = await res.json().catch(() => ({}));
+                await this.$alert({
+                    title: 'Suppression impossible',
+                    message: data.message || 'Une erreur est survenue pendant la suppression.',
+                    icon: 'fas fa-ban',
+                });
+            }
             await this.charger();
         },
 
         formatMontant(m) {
             return new Intl.NumberFormat('fr-FR').format(Math.round(m || 0));
+        },
+
+        // Montants avec décimales (ristourne) : 49,6 plutôt que 49.600000000000001
+        formatDecimal(m) {
+            return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(m || 0);
         },
     };
 }

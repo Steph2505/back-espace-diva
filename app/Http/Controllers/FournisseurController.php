@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Repositories\FournisseurRepository;
+use App\Models\Fournisseur;
 use Illuminate\Http\Request;
 
 class FournisseurController extends Controller
@@ -27,6 +28,7 @@ class FournisseurController extends Controller
                 'email'      => $f->email,
                 'entreprise' => $f->entreprise,
                 'adresse'    => $f->adresse,
+                'delete_blocker' => $f->deleteBlocker(),
             ]),
             'meta' => [
                 'current_page' => $fournisseurs->currentPage(),
@@ -61,9 +63,28 @@ class FournisseurController extends Controller
         return back()->with('success', 'Fournisseur mis à jour.');
     }
 
-    public function destroy(int $id)
+    public function destroy(Request $request, int $id)
     {
-        $this->fournisseurRepository->destroy($id);
+        $fournisseur = Fournisseur::find($id);
+
+        if (!$fournisseur) {
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Fournisseur introuvable.'], 404)
+                : redirect()->route('fournisseurs.index')->withErrors(['fournisseur' => 'Fournisseur introuvable.']);
+        }
+
+        if ($blocker = $fournisseur->deleteBlocker()) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $blocker], 422);
+            }
+            return redirect()->route('fournisseurs.index')->withErrors(['fournisseur' => 'Suppression impossible : ' . lcfirst($blocker)]);
+        }
+
+        $fournisseur->delete();
+
+        if ($request->expectsJson()) {
+            return response()->json(['message' => 'Fournisseur supprimé.']);
+        }
         return redirect()->route('fournisseurs.index')->with('success', 'Fournisseur supprimé.');
     }
 }

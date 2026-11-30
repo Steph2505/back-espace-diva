@@ -28,6 +28,19 @@ class VenteService
     public function creer(array $data, int $userId): Vente
     {
         return DB::transaction(function () use ($data, $userId) {
+            // Le stock du magasin doit couvrir CHAQUE ligne (sinon la vente ne pourrait jamais être validée)
+            $erreurs = [];
+            $noms    = \App\Models\Article::whereIn('id', collect($data['lignes'])->pluck('article_id'))->pluck('entitled', 'id');
+            foreach ($data['lignes'] as $ligne) {
+                if (!$this->stockService->stockSuffisant((int) $ligne['article_id'], (int) $data['magasin_id'], (int) $ligne['quantite'])) {
+                    $dispo = (int) \App\Models\Stock::where('article_id', $ligne['article_id'])->where('magasin_id', $data['magasin_id'])->value('qty_stock');
+                    $erreurs[] = "Stock insuffisant pour « " . ($noms[$ligne['article_id']] ?? "article #{$ligne['article_id']}") . " » : {$ligne['quantite']} demandé(s), {$dispo} disponible(s).";
+                }
+            }
+            if ($erreurs) {
+                throw ValidationException::withMessages(['lignes' => $erreurs]);
+            }
+
             $montantHt    = 0;
             $remiseGlobale = $data['remise'] ?? 0;
 

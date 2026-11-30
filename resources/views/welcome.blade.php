@@ -332,14 +332,14 @@
                                 </div>
                                 <div class="card-footer">
                                     <div class="row stats" style="text-align: center; display: block; margin: auto; width: 100%">
-                                        <div class="col-md-6 col-xs-6" style="text-align: center;">
+                                        <div class="col-md-6 col-xs-6 text-center">
                                             <span class="fw_400 fs_16 black-color-s">Mois</span>
                                             <br><span class="card-details-bottom fw_400 fs_16 black-color">15 000 xaf 
                                                 <span class="triangle-red"></span>
                                                 <span class="black-color-s">-50%</span></span><br>
                                             <span class="f_i fs_13 fw_400 black-color-s">01.06.24-30.06.24</span>
                                         </div>
-                                        <div class="col-md-6 col-xs-6" style="text-align: center;">
+                                        <div class="col-md-6 col-xs-6 text-center">
                                             <span class="fw_400 fs_16 black-color-s">Année</span>
                                             <br><span class="card-details-bottom fw_400 fs_16 black-color">15 000 xaf
                                             <span class="triangle-gray"></span>
@@ -370,14 +370,14 @@
                                 </div>
                                 <div class="card-footer">
                                     <div class="row stats" style="text-align: center; display: block; margin: auto; width: 100%">
-                                        <div class="col-md-6 col-xs-6" style="text-align: center;">
+                                        <div class="col-md-6 col-xs-6 text-center">
                                             <span class="fw_400 fs_16 black-color-s">Mois</span>
                                             <br><span class="card-details-bottom fw_400 fs_16 black-color">13 000 xaf 
                                                 <span class="triangle-red"></span>
                                                 <span class="black-color-s">-50%</span></span><br>
                                             <span class="f_i fs_13 fw_400 black-color-s">01.06.24-30.06.24</span>
                                         </div>
-                                        <div class="col-md-6 col-xs-6" style="text-align: center;">
+                                        <div class="col-md-6 col-xs-6 text-center">
                                             <span class="fw_400 fs_16 black-color-s">Année</span>
                                             <br><span class="card-details-bottom fw_400 fs_16 black-color">13 000 xaf
                                             <span class="triangle-gray"></span>
@@ -408,14 +408,14 @@
                                 </div>
                                 <div class="card-footer">
                                     <div class="row stats" style="text-align: center; display: block; margin: auto; width: 100%">
-                                        <div class="col-md-6 col-xs-6" style="text-align: center;">
+                                        <div class="col-md-6 col-xs-6 text-center">
                                             <span class="fw_400 fs_16 black-color-s">Mois</span>
                                             <br><span class="card-details-bottom fw_400 fs_16 black-color">15 000 xaf 
                                                 <span class="triangle-red"></span>
                                                 <span class="black-color-s">-50%</span></span><br>
                                             <span class="f_i fs_13 fw_400 black-color-s">01.06.24-30.06.24</span>
                                         </div>
-                                        <div class="col-md-6 col-xs-6" style="text-align: center;">
+                                        <div class="col-md-6 col-xs-6 text-center">
                                             <span class="fw_400 fs_16 black-color-s">Année</span>
                                             <br><span class="card-details-bottom fw_400 fs_16 black-color">15 000 xaf
                                             <span class="triangle-gray"></span>
@@ -562,8 +562,8 @@
 
             <section class="card-marge" style="/*margin: 17px 46px;*/">
                 <div class="content">
-                    <div class="row" >
-                        <div class="col-md-8" class="" style="padding-left: 46px;" >
+                    <div class="row">
+                        <div class="col-md-8" class="" style="padding-left: 46px;">
                             <div style="padding: 0 15px; border: 1px solid #e9ecf2;">
                                 <div class="header">
                                     <div>
@@ -680,7 +680,7 @@
                                                 <div class="col-sm-6">
                                                     {{__('sale.dashboard-invoice-order')}}
                                                 </div>
-                                                <div class="col-sm-6" style="text-align: right;">
+                                                <div class="col-sm-6 text-right">
                                                     {{$commands['toBeBilled']}}/{{$commands['totalCount']}}
                                                 </div>
                                             </div>
@@ -703,7 +703,7 @@
                                                 <div class="col-sm-6">
                                                     {{__('sale.dashboard-customer-asset')}}
                                                 </div>
-                                                <div class="col-sm-6" style="text-align: right;">
+                                                <div class="col-sm-6 text-right">
                                                     {{$salesAsset['openAssetCount']}}/{{$salesAsset['totalAssetCount']}}
                                                 </div>
                                             </div>
@@ -726,7 +726,7 @@
                                                 <div class="col-sm-6">
                                                     {{__('sale.dashboard-customer-asset-settled')}}
                                                 </div>
-                                                <div class="col-sm-6" style="text-align: right;">
+                                                <div class="col-sm-6 text-right">
                                                     {{$salesAsset['paidAssetCount']}}/{{$salesAsset['totalAssetCount']}}
                                                 </div>
                                             </div>

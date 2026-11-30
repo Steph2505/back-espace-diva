@@ -29,7 +29,8 @@ class ApprovisionnementController extends Controller
         $appros = $this->approRepository->pagination(
             $request->search,
             $request->statut,
-            $request->per_page ?: 15
+            $request->per_page ?: 15,
+            auth()->user()
         );
 
         return response()->json([
@@ -53,7 +54,11 @@ class ApprovisionnementController extends Controller
 
     public function create()
     {
-        $magasins     = Magasin::orderBy('entitled')->get();
+        // Un utilisateur non super admin ne voit que les magasins auxquels il a accès
+        $user         = auth()->user();
+        $magasins     = Magasin::orderBy('entitled')
+            ->when(!$user->isSuperAdmin(), fn ($q) => $q->whereIn('id', $user->getMagasinsIds()))
+            ->get();
         $fournisseurs = $this->fournisseurRepository->getAll();
         $articles     = $this->articleRepository->getAll();
 
@@ -67,7 +72,7 @@ class ApprovisionnementController extends Controller
             'lignes'                  => 'required|array|min:1',
             'lignes.*.article_id'     => 'required|exists:articles,id',
             'lignes.*.quantite'       => 'required|integer|min:1',
-            'lignes.*.prix_achat'     => 'required|numeric|min:0',
+            'lignes.*.prix_achat'     => 'required|numeric|min:1',
         ]);
 
         $appro = $this->approService->creer($request->all(), auth()->id());
@@ -79,12 +84,17 @@ class ApprovisionnementController extends Controller
     public function show(int $id)
     {
         $appro = $this->approRepository->getById($id);
+        abort_unless($appro, 404);
+        abort_unless(auth()->user()->canAccessMagasin($appro->magasin_id), 403, "Vous n'avez pas accès à ce magasin.");
+
         return view('approvisionnements.show', compact('appro'));
     }
 
     public function recevoir(int $id)
     {
         $appro = $this->approRepository->getById($id);
+        abort_unless($appro, 404);
+        abort_unless(auth()->user()->canAccessMagasin($appro->magasin_id), 403, "Vous n'avez pas accès à ce magasin.");
 
         try {
             $this->approService->recevoir($appro, auth()->id());

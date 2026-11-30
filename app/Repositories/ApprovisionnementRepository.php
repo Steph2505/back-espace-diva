@@ -11,10 +11,16 @@ class ApprovisionnementRepository extends ResourceRepository
         $this->model = new Approvisionnement();
     }
 
-    public function pagination(string $search = null, string $statut = null, int $perPage = 15)
+    public function pagination(string $search = null, string $statut = null, int $perPage = 15, ?\App\Models\User $user = null)
     {
         return Approvisionnement::with(['fournisseur', 'magasin', 'user'])
-            ->when($search, fn($q) => $q->where('numero', 'like', "%$search%"))
+            // un utilisateur non super admin ne voit que les approvisionnements de ses magasins
+            ->when($user && !$user->isSuperAdmin(), fn($q) => $q->whereIn('magasin_id', $user->getMagasinsIds()))
+            ->when($search, fn($q) => $q->where(function ($q) use ($search) {
+                $q->where('numero', 'like', "%$search%")
+                  ->orWhereHas('fournisseur', fn($f) => $f->where('nom', 'like', "%$search%")->orWhere('entreprise', 'like', "%$search%"))
+                  ->orWhereHas('magasin', fn($m) => $m->where('entitled', 'like', "%$search%"));
+            }))
             ->when($statut, fn($q) => $q->where('statut', $statut))
             ->latest()
             ->paginate($perPage);

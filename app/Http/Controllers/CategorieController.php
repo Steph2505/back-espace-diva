@@ -178,7 +178,8 @@ class CategorieController extends Controller
                 'id'             => $c->id,
                 'entitled'       => $c->entitled,
                 'code'           => $c->code,
-                'articles_count' => $c->articles()->count(),
+                'articles_count' => $c->articles_count,
+                'delete_blocker' => $c->deleteBlocker(),
             ]),
             'meta' => [
                 'current_page' => $categories->currentPage(),
@@ -189,60 +190,77 @@ class CategorieController extends Controller
         ]);
     }
 
-    public function ajaxSousCategories(Request $request)
+    public function ajaxShow(int $id)
     {
-        $categorieId = $request->categorie_id;
-        if (!$categorieId) {
-            return response()->json([]);
+        $categorie = \App\Models\Categorie::find($id);
+        if (!$categorie) {
+            return response()->json(['data' => null], 404);
         }
 
-        $sousCategories = \App\Models\SousCategorie::where('categorie_id', $categorieId)
-            ->orderBy('entitled')
-            ->get(['id', 'entitled']);
-
-        return response()->json($sousCategories);
+        return response()->json([
+            'data' => [
+                'id'             => $categorie->id,
+                'entitled'       => $categorie->entitled,
+                'code'           => $categorie->code,
+            ],
+        ]);
     }
 
     public function webStore(Request $request)
     {
-        $request->validate(['entitled' => 'required|string|max:100', 'code' => 'required|string']);
-        $this->categorieRepository->created($request->all());
-        return back()->with('success', 'Catégorie créée avec succès.');
-    }
-
-    public function storeSousCategorie(Request $request)
-    {
         $request->validate([
-            'categorie_id' => 'required|exists:categories,id',
-            'entitled'     => 'required|string|max:100',
+            'entitled'       => 'required|string|max:100',
+            'code'           => 'required|string',
         ]);
 
-        $sousCategorie = \App\Models\SousCategorie::create([
-            'categorie_id' => $request->categorie_id,
-            'entitled'     => $request->entitled,
-        ]);
+        $categorie = $this->categorieRepository->created($request->all());
 
         if ($request->expectsJson()) {
-            return response()->json(['id' => $sousCategorie->id, 'entitled' => $sousCategorie->entitled]);
+            return response()->json([
+                'id'              => $categorie->id,
+                'entitled'        => $categorie->entitled,
+                'code'            => $categorie->code,
+            ], 201);
         }
 
-        return back()->with('success', 'Sous-catégorie créée.');
+        return back()->with('success', 'Catégorie créée avec succès.');
     }
 
     public function webUpdate(Request $request, int $id)
     {
-        $request->validate(['entitled' => 'required|string|max:100', 'code' => 'required|string']);
-        $this->categorieRepository->updated($id, $request->all());
+        $request->validate([
+            'entitled'       => 'required|string|max:100',
+            'code'           => 'required|string',
+        ]);
+
+        $this->categorieRepository->updated($id, $request->only(['entitled', 'code']));
+
         return back()->with('success', 'Catégorie mise à jour.');
     }
 
-    public function webDestroy(int $id)
+    public function webDestroy(Request $request, int $id)
     {
         $cat = $this->categorieRepository->getById($id);
-        if ($cat && $cat->articles()->count() > 0) {
-            return back()->withErrors(['cat' => 'Impossible : des articles utilisent cette catégorie.']);
+
+        if ($cat) {
+            // getById charge la relation « article » : on recompte pour inclure les articles liés
+            $cat->unsetRelation('article');
+            unset($cat->articles_count);
         }
+
+        if ($blocker = $cat?->deleteBlocker()) {
+            $message = 'Suppression impossible : ' . lcfirst($blocker);
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $blocker, 'detail' => $message], 422);
+            }
+            return back()->withErrors(['cat' => $message]);
+        }
+
         $this->categorieRepository->destroy($id);
+
+        if ($request->expectsJson()) {
+            return response()->json(['message' => 'Catégorie supprimée.']);
+        }
         return back()->with('success', 'Catégorie supprimée.');
     }
 
@@ -255,7 +273,7 @@ class CategorieController extends Controller
 
             if ($categorie) {
 
-                if ( 1 > count($categorie->article)) { // Attaché à aucun article supprimer
+                if (!$categorie->deleteBlocker()) { // utilisée par aucun article : suppression possible
                     $categorie = $this->categorieRepository->destroy($id_cat);
                     return response()->json([
                         "success" => true,

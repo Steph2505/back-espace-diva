@@ -87,7 +87,9 @@
         $totalAchats = $client->total_achats;
         $totalPaye   = $client->total_paye;
         $solde       = $client->solde;
-        $ristourne   = $totalAchats * $client->taux_ristourne / 100;
+        $ristourne   = round($totalAchats * $client->taux_ristourne / 100, 2);
+        // Nombre à 2 décimales au plus, sans zéros inutiles : 49,6 · 50 · 1 240,5
+        $fmt         = fn($n) => rtrim(rtrim(number_format((float) $n, 2, ',', ' '), '0'), ',');
         $dette       = $client->dette_totale;
         $avoir       = $client->avoir;
     @endphp
@@ -100,7 +102,7 @@
             <div class="info-row"><span>Téléphone</span><span>{{ $client->telephone ?: '—' }}</span></div>
             <div class="info-row"><span>Email</span><span>{{ $client->email ?: '—' }}</span></div>
             <div class="info-row"><span>Type</span><span>{{ ucfirst($client->type_client) }}</span></div>
-            <div class="info-row"><span>Taux ristourne</span><span>{{ $client->taux_ristourne }} %</span></div>
+            <div class="info-row"><span>Taux ristourne</span><span>{{ $fmt($client->taux_ristourne) }} %</span></div>
             @if($client->adresse)
             <div class="info-row"><span>Adresse</span><span>{{ $client->adresse }}</span></div>
             @endif
@@ -116,8 +118,8 @@
                 <span class="text-green">{{ number_format($totalPaye, 0, ',', ' ') }} FCFA</span>
             </div>
             <div class="info-row">
-                <span>Ristourne ({{ $client->taux_ristourne }}%)</span>
-                <span style="color:#7B3FA0">{{$ristourne }} FCFA</span>
+                <span>Ristourne ({{ $fmt($client->taux_ristourne) }} %)</span>
+                <span class="text-primary">{{ $fmt($ristourne) }} FCFA</span>
             </div>
             <div class="info-row">
                 <span>Nb ventes validées</span>
@@ -141,7 +143,7 @@
     </div>
 
     @if($client->ventes->isEmpty())
-    <p class="text-muted" style="margin-bottom:1.5rem">Aucune vente enregistrée.</p>
+    <p class="text-muted mb-3">Aucune vente enregistrée.</p>
     @else
     @foreach($client->ventes as $v)
     @php $reste = $v->getResteAPayer(); $sc = ['validée'=>'badge-success','annulée'=>'badge-danger','brouillon'=>'badge-info'][$v->statut] ?? 'badge-info'; @endphp
@@ -180,8 +182,8 @@
                 <tr>
                     <td>{{ $ligne->article->entitled }}</td>
                     <td style="text-align:center">{{ $ligne->quantite }}</td>
-                    <td style="text-align:right">{{ number_format($ligne->prix_unitaire, 0, ',', ' ') }} FCFA</td>
-                    <td style="text-align:right"><strong>{{ number_format($ligne->total_ligne, 0, ',', ' ') }} FCFA</strong></td>
+                    <td class="text-right">{{ number_format($ligne->prix_unitaire, 0, ',', ' ') }} FCFA</td>
+                    <td class="text-right"><strong>{{ number_format($ligne->total_ligne, 0, ',', ' ') }} FCFA</strong></td>
                 </tr>
                 @endforeach
             </tbody>
@@ -189,7 +191,7 @@
                 @if($v->remise > 0)
                 <tr>
                     <td colspan="3" style="text-align:right;color:#888">Sous-total HT</td>
-                    <td style="text-align:right">{{ number_format($v->montant_ht, 0, ',', ' ') }} FCFA</td>
+                    <td class="text-right">{{ number_format($v->montant_ht, 0, ',', ' ') }} FCFA</td>
                 </tr>
                 <tr>
                     <td colspan="3" style="text-align:right;color:#E74C3C">Remise {{ $v->remise }}%</td>
@@ -205,11 +207,11 @@
 
         {{-- Paiements & solde --}}
         <div style="display:flex;justify-content:flex-end;gap:2rem;padding:.5rem 1rem;border-top:1px solid #f0f0f0;font-size:11px">
-            <span style="color:#555">
+            <span class="text-label">
                 Payé :
                 <strong class="text-green">{{ number_format($v->montant_paye, 0, ',', ' ') }} FCFA</strong>
             </span>
-            <span style="color:#555">
+            <span class="text-label">
                 Reste :
                 <strong class="{{ $reste > 0 ? 'text-red' : 'text-green' }}">
                     {{ $reste > 0 ? number_format($reste, 0, ',', ' ') . ' FCFA' : 'Soldée ✓' }}
@@ -254,8 +256,8 @@
             <span class="text-green">{{ number_format($totalPaye, 0, ',', ' ') }} FCFA</span>
         </div>
         <div class="recap-row">
-            <span>Ristourne appliquée ({{ $client->taux_ristourne }}% × total achats)</span>
-            <span style="color:#7B3FA0">{{ number_format($ristourne, 0, ',', ' ') }} FCFA</span>
+            <span>Ristourne appliquée ({{ $fmt($client->taux_ristourne) }} % × total achats)</span>
+            <span class="text-primary">{{ $fmt($ristourne) }} FCFA</span>
         </div>
         <div class="recap-row">
             <span>{{ $solde < 0 ? 'Dette restante' : ($solde > 0 ? 'Avoir client' : 'Solde') }}</span>

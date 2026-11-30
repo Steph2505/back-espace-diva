@@ -6,12 +6,15 @@ use Exception;
 use Illuminate\Http\Request;
 use App\Repositories\UserRepository;
 use App\Handlers\UserHandler;
+use App\Mail\BienvenueMail;
 use App\Models\Profil;
+use App\Models\User;
 use App\Models\Magasin;
 use App\Models\Access_right;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Mail;
 
 
 
@@ -307,6 +310,10 @@ class UserController extends Controller
         $users = $this->userRepository->pagination($request->search, $request->per_page ?: 15);
         $users->load('magasins', 'access_rights');
 
+        $actorId    = \Illuminate\Support\Facades\Auth::id();
+        $superAdmins = User::whereHas('profils', fn ($q) => $q->where('code', 'super_admin'))->count();
+        $activeSuperAdmins = User::where('status', true)->whereHas('profils', fn ($q) => $q->where('code', 'super_admin'))->count();
+        
         return response()->json([
             'data' => $users->getCollection()->map(fn($u) => [
                 'id'               => $u->id,
@@ -321,6 +328,8 @@ class UserController extends Controller
                 'magasins'         => $u->magasins->map(fn($m) => ['id' => $m->id, 'entitled' => $m->entitled]),
                 'magasin_ids'      => $u->magasins->pluck('id'),
                 'access_right_ids' => $u->access_rights->pluck('id'),
+                'delete_blocker'   => $u->deleteBlocker($actorId, $superAdmins),
+                'status_blocker'   => $u->statusBlocker($actorId, $activeSuperAdmins),
             ]),
             'meta' => [
                 'current_page' => $users->currentPage(),
@@ -334,46 +343,115 @@ class UserController extends Controller
     public function webStore(Request $request)
     {
         $request->validate([
-            'last_name'         => 'required|string',
-            'first_name'        => 'required|string',
-            'email'             => 'required|email|unique:users,email',
-            'profil_id'         => 'required|exists:profils,id',
-            'magasin_ids'       => 'nullable|array',
-            'magasin_ids.*'     => 'exists:magasins,id',
-            'access_right_ids'  => 'nullable|array',
-            'access_right_ids.*'=> 'exists:access_rights,id',
+            'last_name'          => 'required|string',
+            'first_name'         => 'required|string',
+            'email'              => 'required|email|unique:users,email',
+            'profil_id'          => 'required|exists:profils,id',
+            'magasin_ids'        => 'required|array|min:1',
+            'magasin_ids.*'      => 'exists:magasins,id',
+            'access_right_ids'   => 'nullable|array',
+            'access_right_ids.*' => 'exists:access_rights,id',
+        ], [
+            'magasin_ids.required' => 'Veuillez associer au moins un magasin.',
+            'magasin_ids.min'      => 'Veuillez associer au moins un magasin.',
         ]);
+
+        // created() génère le mot de passe, le hash, sauvegarde l'utilisateur
+        // et expose le mot de passe en clair dans $user->plain_password
         $user = $this->userRepository->created($request->all());
-        $this->userHandler->store($user);
-        return back()->with('success', 'Utilisateur créé avec succès.');
+
+        // Envoi du mail de bienvenue avec les identifiants
+        $mailEnvoye = true;
+        try {
+            Mail::to($user->email)->send(new BienvenueMail($user, $user->plain_password));
+        } catch (\Throwable $e) {
+            $mailEnvoye = false;
+            \Log::warning('Échec envoi mail bienvenue : ' . $e->getMessage());
+        }
+
+        if ($mailEnvoye) {
+            return back()->with('success', 'Utilisateur créé avec succès. Un email avec ses identifiants lui a été envoyé.');
+        }
+
+        // Le mail n'est pas parti : sans cela, personne ne connaîtrait le mot de passe généré.
+        // Il est affiché UNE seule fois à l'administrateur, pour qu'il le transmette lui-même.
+        return back()->with('warning', "Utilisateur créé, mais l'e-mail n'a pas pu être envoyé (serveur de messagerie injoignable). "
+            . "Mot de passe temporaire à lui transmettre : {$user->plain_password}");
     }
 
     public function webUpdate(Request $request, int $id)
     {
         $request->validate([
-            'last_name'         => 'required|string',
-            'first_name'        => 'required|string',
-            'email'             => 'required|email|unique:users,email,' . $id,
-            'profil_id'         => 'required|exists:profils,id',
-            'magasin_ids'       => 'nullable|array',
-            'magasin_ids.*'     => 'exists:magasins,id',
-            'access_right_ids'  => 'nullable|array',
-            'access_right_ids.*'=> 'exists:access_rights,id',
+            'last_name'          => 'required|string',
+            'first_name'         => 'required|string',
+            'email'              => 'required|email|unique:users,email,' . $id,
+            'profil_id'          => 'required|exists:profils,id',
+            'magasin_ids'        => 'required|array|min:1',
+            'magasin_ids.*'      => 'exists:magasins,id',
+            'access_right_ids'   => 'nullable|array',
+            'access_right_ids.*' => 'exists:access_rights,id',
+        ], [
+            'magasin_ids.required' => 'Veuillez associer au moins un magasin.',
+            'magasin_ids.min'      => 'Veuillez associer au moins un magasin.',
         ]);
+
         $this->userRepository->updated($id, $request->all());
         return back()->with('success', 'Utilisateur mis à jour.');
     }
 
-    public function webDestroy(int $id)
+    public function webDestroy(Request $request, int $id)
     {
-        $this->userRepository->destroy($id);
+        $user = $this->userRepository->getById($id);
+
+        if (!$user) {
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Utilisateur introuvable.'], 404)
+                : back()->withErrors(['user' => 'Utilisateur introuvable.']);
+        }
+
+        if ($blocker = $user->deleteBlocker(\Illuminate\Support\Facades\Auth::id())) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $blocker], 422);
+            }
+            return back()->withErrors(['user' => 'Suppression impossible : ' . $blocker]);
+        }
+
+        // Retire les accès, les affectations de magasins et les jetons d'API avant de supprimer le compte
+        $user->access_rights()->detach();
+        $user->magasins()->detach();
+        $user->tokens()->delete();
+        $user->delete();
+
+        if ($request->expectsJson()) {
+            return response()->json(['message' => 'Utilisateur supprimé.']);
+        }
         return back()->with('success', 'Utilisateur supprimé.');
     }
 
-    public function webChangeStatus(int $id)
+    public function webChangeStatus(Request $request, int $id)
     {
-        $this->userRepository->changeStatus($id);
-        return back()->with('success', 'Statut mis à jour.');
+        $user = $this->userRepository->getById($id);
+
+        if (!$user) {
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Utilisateur introuvable.'], 404)
+                : back()->withErrors(['user' => 'Utilisateur introuvable.']);
+        }
+
+        if ($blocker = $user->statusBlocker(\Illuminate\Support\Facades\Auth::id())) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $blocker], 422);
+            }
+            return back()->withErrors(['user' => $blocker]);
+        }
+
+        $updated = $this->userRepository->changeStatus($id);
+        $message = $updated->status ? 'Compte activé.' : 'Compte bloqué.';
+
+        if ($request->expectsJson()) {
+            return response()->json(['message' => $message, 'status' => (bool) $updated->status]);
+        }
+        return back()->with('success', $message);
     }
 
     //function get change by user id

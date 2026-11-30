@@ -1,0 +1,62 @@
+// =============================================================================
+// TAG / CHIP (étiquette, filtre actif, valeur sélectionnée) — interactif
+//   <span class="tag tag--primary">Boissons <button class="tag__remove">×</button></span>
+//   <div class="tag-list"> … </div>
+//   Modificateurs : --sm  --outline  --clickable  .is-active
+// =============================================================================
+@use '../abstracts' as *;
+
+.tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.2rem 0.65rem;
+    border-radius: $radius-sm;
+    border: 1px solid $border;
+    background: $bg;
+    color: $text;
+    font-size: $fs-sm;
+    font-weight: $fw-medium;
+    line-height: 1.4;
+    transition: $transition;
+
+    @include each-color using ($name) {
+        background: rgba(color($name), 0.1);
+        border-color: rgba(color($name), 0.25);
+        color: color($name, 'dark');
+    }
+
+    &--sm { padding: 0.1rem 0.45rem; font-size: $fs-xs; }
+
+    &--outline { background: transparent; }
+
+    &--clickable {
+        cursor: pointer;
+        &:hover { border-color: $primary; color: $primary; }
+        &.is-active { background: $primary; border-color: $primary; color: $white; }
+    }
+
+    &__remove {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.1rem; height: 1.1rem;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: transparent;
+        color: inherit;
+        opacity: 0.6;
+        font-size: 0.9rem;
+        line-height: 1;
+        cursor: pointer;
+        transition: $transition;
+        &:hover { opacity: 1; background: rgba($dark, 0.1); }
+    }
+}
+
+.tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}

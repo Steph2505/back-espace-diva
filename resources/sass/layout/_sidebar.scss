@@ -1,5 +1,4 @@
-@use '../variables' as *;
-@use '../mixins' as *;
+@use '../abstracts' as *;
 
 .sidebar {
     width: $sidebar-width;
@@ -42,6 +41,10 @@
         flex: 1;
         padding: 1rem 0;
         overflow-y: auto;
+        overflow-x: hidden;
+        max-height: calc(100vh - 120px);
+        @include scrollbar(rgba($white, 0.22), 6px, rgba($white, 0.45));
+        scrollbar-gutter: stable;   // la barre n'écarte pas le contenu quand elle apparaît
     }
 
     &__section-title {

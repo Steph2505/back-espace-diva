@@ -1,0 +1,89 @@
+@use '../abstracts' as *;
+
+// ── Structure de page ────────────────────────────────────────────────────────
+.main-wrapper {
+    margin-left: $sidebar-width;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    transition: $transition;
+
+    @include respond-to('lg') { margin-left: 0; }
+}
+
+.main-content {
+    flex: 1;
+    min-width: 0;                 // le contenu ne peut pas élargir la page
+    padding: 1.5rem;
+
+    @include respond-to('md') { padding: 1rem 0.75rem; }
+}
+
+.page-header {
+    @include flex-between;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+
+    &__title {
+        h1 { font-size: 1.35rem; color: $text; margin: 0; }
+        p  { color: $text-muted; font-size: 0.85rem; margin: 0.2rem 0 0; }
+    }
+
+    &__actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+    // les groupes de boutons de l'en-tête passent à la ligne au lieu de dépasser de l'écran
+    .d-flex { flex-wrap: wrap; }
+}
+
+.sidebar-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba($dark, 0.4);
+    z-index: z('overlay');
+
+    @include respond-to('lg') {
+        &.active { display: block; }
+    }
+}
+
+// ── Grille ───────────────────────────────────────────────────────────────────
+.row { display: flex; flex-wrap: wrap; gap: 1.5rem; }
+.col-3  { flex: 0 0 calc(25% - 1.125rem); }
+.col-4  { flex: 0 0 calc(33.333% - 1rem); }
+.col-6  { flex: 0 0 calc(50% - 0.75rem); }
+.col-8  { flex: 0 0 calc(66.667% - 0.5rem); }
+.col-9  { flex: 0 0 calc(75% - 0.375rem); }
+.col-12 { flex: 0 0 100%; }
+
+// Les colonnes ne dépassent jamais leur ligne, même avec un contenu large (tableaux)
+.row > [class^='col-'] { min-width: 0; }
+
+@include respond-to('md') {
+    .col-3, .col-4, .col-6, .col-8, .col-9, .col-12 { flex: 0 0 100%; }
+}
+
+// Grille auto (cartes de stats, tuiles) : <div class="grid grid--4">
+.grid {
+    display: grid;
+    gap: 1.25rem;
+
+    &--2 { grid-template-columns: repeat(2, 1fr); }
+    &--3 { grid-template-columns: repeat(3, 1fr); }
+    &--4 { grid-template-columns: repeat(4, 1fr); }
+
+    @include respond-to('lg') { &--3, &--4 { grid-template-columns: repeat(2, 1fr); } }
+    @include respond-to('md') { &--2, &--3, &--4 { grid-template-columns: 1fr; } }
+}
+
+// Cartes de statistiques : autant par ligne que la largeur le permet ; la dernière ligne se répartit sur tout l'espace
+//   <div class="stat-grid"> <x-dashboard.stat-card …/> … </div>
+.stat-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem;
+    margin-bottom: 1.5rem;
+
+    > * { flex: 1 1 16rem; min-width: 0; }
+}

@@ -4,29 +4,27 @@
     'empty'     => 'Aucun résultat.',
     'emptyIcon' => 'fas fa-inbox',
     'id'        => null,
+    'striped'   => false,
+    'compact'   => false,
 ])
 
-<div class="table-wrapper" {{ $id ? "id=$id" : '' }}>
-    {{-- Loader overlay --}}
+<div {{ $attributes->merge(['class' => 'table-wrapper']) }} @if($id) id="{{ $id }}" @endif>
     @if($loading)
-    <div style="display:flex;align-items:center;justify-content:center;padding:3rem;gap:.75rem;color:#888">
-        <i class="fas fa-spinner fa-spin" style="font-size:1.25rem;color:#7B3FA0"></i>
-        <span>Chargement...</span>
-    </div>
+        <x-ui.loader />
     @else
-    <table class="table">
-        @if(!empty($headers))
-        <thead>
-            <tr>
-                @foreach($headers as $header)
-                <th>{{ $header }}</th>
-                @endforeach
-            </tr>
-        </thead>
-        @endif
-        <tbody>
-            {{ $slot }}
-        </tbody>
-    </table>
+        <table class="table @if($striped) table--striped @endif @if($compact) table--sm @endif">
+            @if(!empty($headers))
+            <thead>
+                <tr>
+                    @foreach($headers as $header)
+                    <th>{{ $header }}</th>
+                    @endforeach
+                </tr>
+            </thead>
+            @endif
+            <tbody>
+                {{ $slot }}
+            </tbody>
+        </table>
     @endif
 </div>

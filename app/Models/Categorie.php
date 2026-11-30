@@ -30,8 +30,17 @@ class Categorie extends Model
         return $this->hasMany(Article::class, 'categorie_id');
     }
 
-    public function sousCategories(): HasMany
+    /**
+     * Raison pour laquelle la catégorie ne peut pas être supprimée (null = suppression possible).
+     * Une catégorie utilisée par des articles doit être conservée.
+     */
+    public function deleteBlocker(): ?string
     {
-        return $this->hasMany(SousCategorie::class, 'categorie_id');
+        $n = $this->articles_count ?? Article::where('categorie_id', $this->id)
+            ->count();
+
+        return $n > 0
+            ? 'Cette catégorie est utilisée par ' . $n . ' article' . ($n > 1 ? 's' : '') . '.'
+            : null;
     }
 }

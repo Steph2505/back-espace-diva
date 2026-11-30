@@ -23,6 +23,8 @@ class DatabaseSeeder extends Seeder
         $this->call(AccessRightSeeder::class);
         $this->call(UserSeeder::class);
         $this->call(UniteSeeder::class);
+        $this->call(FournisseurSeeder::class);
+        $this->call(ClientSeeder::class);
 
         // $this->call(ArticleSeeder::class);
     }

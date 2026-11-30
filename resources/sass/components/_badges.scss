@@ -1,26 +1,45 @@
-@use "sass:color";
-@use '../variables' as *;
-@use '../mixins' as *;
+// =============================================================================
+// BADGE (statut, compteur) — lecture seule
+//   <span class="badge badge--success">Validée</span>
+//   Modificateurs : --sm  --dot (pastille avant le texte)  --solid (fond plein)
+// =============================================================================
+@use '../abstracts' as *;
 
 .badge {
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
     padding: 3px 10px;
-    border-radius: 20px;
+    border-radius: $radius-pill;
     font-size: 12px;
-    font-weight: 600;
+    font-weight: $fw-semibold;
     line-height: 1.4;
+    white-space: nowrap;
 
-    &--success { @include badge-variant($success); }
-    &--danger  { @include badge-variant($danger);  }
-    &--warning { @include badge-variant($warning); }
-    &--info    { @include badge-variant($info);    }
-    &--primary { @include badge-variant($primary); }
-    &--dark    { @include badge-variant($dark);    }
+    @include each-color using ($name) { @include badge-variant(color($name)); }
 
-    // Stock status
-    &--stock-ok      { @include badge-variant($stock-ok);      }
-    &--stock-alerte  { @include badge-variant($stock-alerte);  }
+    // Statuts métier
+    &--stock-ok      { @include badge-variant($stock-ok); }
+    &--stock-alerte  { @include badge-variant($stock-alerte); }
     &--stock-rupture { @include badge-variant($stock-rupture); }
+    // Alias historiques utilisés dans certaines vues
+    &--ok      { @include badge-variant($stock-ok); }
+    &--alerte  { @include badge-variant($stock-alerte); }
+    &--rupture { @include badge-variant($stock-rupture); }
+
+    &--sm { padding: 1px 7px; font-size: 11px; }
+
+    &--dot::before {
+        content: '';
+        width: 6px; height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+    }
+
+    // Fond plein : .badge--solid.badge--danger
+    &--solid {
+        @each $name, $_ in $palette {
+            &.badge--#{$name} { background: color($name); border-color: color($name); color: $white; }
+        }
+    }
 }

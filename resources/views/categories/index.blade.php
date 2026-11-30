@@ -1,6 +1,6 @@
 <x-layout.app title="Catégories">
 
-<div x-data="categoriesSearch()" x-init="init()">
+<div x-data="categoriesSearch()">
 
     <div class="page-header">
         <div class="page-header__title">
@@ -12,12 +12,19 @@
         </button>
     </div>
 
-    <div style="margin-bottom:1.5rem;max-width:320px">
-        <input type="text" x-model="filters.search" @input.debounce.300ms="filtrer()"
-               class="form-control" placeholder="Rechercher une catégorie...">
+    {{-- Suppression réussie --}}
+    <div x-show="flash" x-cloak x-transition>
+        <x-ui.alert type="success"><span x-text="flash"></span></x-ui.alert>
     </div>
 
-    <div class="table-wrapper" style="max-width:700px">
+    {{-- Recherche centrée --}}
+    <div class="search-bar field-icon">
+        <i class="fas fa-search"></i>
+        <input type="search" x-model="filters.search" @input.debounce.300ms="filtrer()"
+               class="form-control" placeholder="Rechercher une catégorie (nom ou code)...">
+    </div>
+
+    <div class="table-wrapper" :class="{ 'is-fetching': loading }">
         <table class="table">
             <thead>
                 <tr>
@@ -37,14 +44,15 @@
                             <button class="btn btn--outline btn--sm" @click="ouvrirEdit(c)" title="Modifier">
                                 <i class="fas fa-pen"></i>
                             </button>
-                            <button class="btn btn--outline-danger btn--sm" @click="supprimerCategorie(c.id)" title="Supprimer">
+                            <button class="btn btn--outline-danger btn--sm" :class="{ 'is-blocked': c.delete_blocker }"
+                                    :title="c.delete_blocker || 'Supprimer'" @click="supprimerCategorie(c)">
                                 <i class="fas fa-trash"></i>
                             </button>
                         </td>
                     </tr>
                 </template>
                 <tr x-show="loading">
-                    <td colspan="4" class="text-center" style="padding:2rem">
+                    <td colspan="4" class="text-center p-6">
                         <i class="fas fa-spinner fa-spin"></i> Chargement...
                     </td>
                 </tr>
@@ -59,33 +67,15 @@
     </div>
 
     {{-- Pagination --}}
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1rem" x-show="total > 0">
-        <span style="font-size:.875rem;color:#888"
-              x-text="'Page ' + currentPage + ' / ' + lastPage + ' — ' + total + ' catégorie(s)'">
-        </span>
-        <div style="display:flex;align-items:center;gap:.5rem">
-            <button @click="changePage(currentPage-1)" :disabled="currentPage<=1" class="btn btn--outline btn--sm">
-                <i class="fas fa-chevron-left"></i>
-            </button>
-            <button @click="changePage(currentPage+1)" :disabled="currentPage>=lastPage" class="btn btn--outline btn--sm">
-                <i class="fas fa-chevron-right"></i>
-            </button>
-        </div>
-    </div>
+    <x-ui.pagination label="catégorie(s)" compact />
 
     {{-- Modal édition partagée --}}
     <x-ui.modal id="modal-edit-categorie" title="Modifier la catégorie">
         <template x-if="editCat">
-            <form method="POST" :action="'/categories/' + editCat.id">
+            <form method="POST" :action="'/categories/' + editCat.id" data-confirm="Voulez-vous enregistrer les modifications de cette catégorie ?">
                 @csrf @method('PUT')
-                <div class="form-group">
-                    <label>Nom *</label>
-                    <input type="text" name="entitled" class="form-control" x-model="editCat.entitled" required>
-                </div>
-                <div class="form-group">
-                    <label>Code *</label>
-                    <input type="text" name="code" class="form-control" x-model="editCat.code" required>
-                </div>
+                <x-ui.input label="Nom" name="entitled" x-model="editCat.entitled" required />
+                <x-ui.input label="Code" name="code" x-model="editCat.code" required />
                 <button type="submit" class="btn btn--primary">
                     <i class="fas fa-save"></i> Enregistrer
                 </button>
@@ -97,19 +87,11 @@
 
 {{-- Modal nouvelle catégorie --}}
 <x-ui.modal id="modal-categorie" title="Nouvelle catégorie">
-    <form method="POST" action="{{ route('categories.store') }}">
+    <form method="POST" action="{{ route('categories.store') }}" data-confirm="Voulez-vous enregistrer cette nouvelle catégorie ?">
         @csrf
-        <div class="form-group">
-            <label>Nom *</label>
-            <input type="text" name="entitled" class="form-control" placeholder="ex: Mèches, Huiles..." required>
-        </div>
-        <div class="form-group">
-            <label>Code *</label>
-            <input type="text" name="code" class="form-control" placeholder="ex: MECHE, HUILE..." required>
-        </div>
-        <button type="submit" class="btn btn--primary">
-            <i class="fas fa-save"></i> Enregistrer
-        </button>
+        <x-ui.input label="Nom" name="entitled" placeholder="ex: Mèches, Huiles..." required />
+        <x-ui.input label="Code" name="code" placeholder="ex: MECHE, HUILE..." required />
+        <x-ui.button type="submit" icon="fas fa-save">Enregistrer</x-ui.button>
     </form>
 </x-ui.modal>
 

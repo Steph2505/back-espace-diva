@@ -242,6 +242,7 @@ class MagasinController extends Controller
                 'entitled'    => $m->entitled,
                 'localisation'=> $m->localisation,
                 'description' => $m->description,
+                'delete_blocker' => $m->deleteBlocker(),
             ]),
             'meta' => [
                 'current_page' => $magasins->currentPage(),
@@ -272,9 +273,23 @@ class MagasinController extends Controller
         return back()->with('success', 'Magasin mis à jour.');
     }
 
-    public function webDestroy(int $id)
+    public function webDestroy(Request $request, int $id)
     {
+        $magasin = $this->magasinRepository->getById($id);
+
+        if ($blocker = $magasin?->deleteBlocker()) {
+            $message = 'Suppression impossible : ' . lcfirst($blocker);
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $blocker, 'detail' => $message], 422);
+            }
+            return back()->withErrors(['magasin' => $message]);
+        }
+
         $this->magasinRepository->destroy($id);
+
+        if ($request->expectsJson()) {
+            return response()->json(['message' => 'Magasin supprimé.']);
+        }
         return back()->with('success', 'Magasin supprimé.');
     }
 
@@ -287,7 +302,7 @@ class MagasinController extends Controller
 
             if ($magasin) {
 
-                if ( 1 > count($magasin->article)) { // Attaché à aucun article supprimer
+                if (!$magasin->deleteBlocker()) { // aucune activité : suppression possible
                     $magasin = $this->magasinRepository->destroy($id_mag);
                     return response()->json([
                         "success" => true,

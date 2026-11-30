@@ -1,0 +1,35 @@
+// =============================================================================
+// AUTOCOMPLÉTION (recherche article / client)
+// =============================================================================
+@use '../abstracts' as *;
+
+.autocomplete-wrapper { position: relative; }
+
+.autocomplete-list {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    max-height: 220px;
+    overflow-y: auto;
+    background: $white;
+    border: 1px solid $border;
+    border-radius: $radius-sm;
+    box-shadow: $shadow;
+    z-index: z('dropdown');
+    @include scrollbar;
+}
+
+.autocomplete-item {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.6rem 0.75rem;
+    border-bottom: 1px solid $border-light;
+    font-size: $fs-base;
+    cursor: pointer;
+    transition: background 0.2s ease;
+
+    &:hover, &.is-active { background: rgba($primary, 0.05); }
+    &:last-child { border-bottom: none; }
+}

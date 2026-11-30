@@ -1,0 +1,12 @@
+@use '../abstracts' as *;
+
+a {
+    color: $primary;
+    text-decoration: none;
+    transition: $transition;
+    &:hover { color: $primary-dark; }
+}
+
+h1, h2, h3, h4, h5, h6 { font-weight: $fw-semibold; line-height: 1.3; }
+
+small { font-size: $fs-sm; }

@@ -13,9 +13,14 @@ class FournisseurRepository extends ResourceRepository
 
     public function pagination(string $search = null, int $perPage = 10)
     {
-        return Fournisseur::when($search, fn($q) => $q->where('nom', 'like', "%$search%")
-                ->orWhere('entreprise', 'like', "%$search%")
-                ->orWhere('telephone', 'like', "%$search%"))
+        return Fournisseur::withCount('approvisionnements')
+            ->when($search, fn($q) => $q->where(function ($q) use ($search) {
+                $q->where('nom', 'like', "%$search%")
+                  ->orWhere('entreprise', 'like', "%$search%")
+                  ->orWhere('contact', 'like', "%$search%")
+                  ->orWhere('telephone', 'like', "%$search%")
+                  ->orWhere('email', 'like', "%$search%");
+            }))
             ->latest()
             ->paginate($perPage);
     }

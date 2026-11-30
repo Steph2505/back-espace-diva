@@ -98,4 +98,18 @@ class Client extends Model
     {
         return $this->ventes()->where('statut', 'validée')->count();
     }
+
+    /**
+     * Raison pour laquelle le client ne peut pas être supprimé (null = suppression possible).
+     * Un client qui a des ventes (quel que soit leur statut) est conservé : sa suppression
+     * effacerait le client de l'historique de ces ventes.
+     */
+    public function deleteBlocker(): ?string
+    {
+        $n = $this->ventes_count ?? $this->ventes()->count();
+
+        return $n > 0
+            ? 'Ce client a déjà ' . $n . ' vente' . ($n > 1 ? 's' : '') . ' : il ne peut pas être supprimé.'
+            : null;
+    }
 }

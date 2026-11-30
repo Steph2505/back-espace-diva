@@ -1,6 +1,6 @@
 <x-layout.app title="Fournisseurs">
 
-<div x-data="fournisseursSearch()" x-init="init()">
+<div x-data="fournisseursSearch()">
 
     <div class="page-header">
         <div class="page-header__title">
@@ -11,12 +11,19 @@
         </button>
     </div>
 
-    <div style="margin-bottom:1.5rem;max-width:320px">
-        <input type="text" x-model="filters.search" @input.debounce.300ms="filtrer()"
-               class="form-control" placeholder="Rechercher un fournisseur...">
+    {{-- Suppression réussie --}}
+    <div x-show="flash" x-cloak x-transition>
+        <x-ui.alert type="success"><span x-text="flash"></span></x-ui.alert>
     </div>
 
-    <div class="table-wrapper">
+    {{-- Recherche centrée --}}
+    <div class="search-bar field-icon">
+        <i class="fas fa-search"></i>
+        <input type="search" x-model="filters.search" @input.debounce.300ms="filtrer()"
+               class="form-control" placeholder="Rechercher un fournisseur (nom, entreprise, téléphone, e-mail)...">
+    </div>
+
+    <div class="table-wrapper" :class="{ 'is-fetching': loading }">
         <table class="table">
             <thead>
                 <tr>
@@ -33,7 +40,7 @@
                         <td>
                             <strong x-text="f.nom"></strong>
                             <template x-if="f.contact">
-                                <span style="color:#888;font-size:.82rem" x-text="' — ' + f.contact"></span>
+                                <span class="fs-sm text-muted"  x-text="' — ' + f.contact"></span>
                             </template>
                         </td>
                         <td x-text="f.entreprise || '—'"></td>
@@ -43,14 +50,15 @@
                             <button class="btn btn--outline btn--sm" @click="ouvrirEdit(f)" title="Modifier">
                                 <i class="fas fa-pen"></i>
                             </button>
-                            <button class="btn btn--outline-danger btn--sm" @click="supprimerFournisseur(f.id)" title="Supprimer">
+                            <button class="btn btn--outline-danger btn--sm" :class="{ 'is-blocked': f.delete_blocker }"
+                                    :title="f.delete_blocker || 'Supprimer'" @click="supprimerFournisseur(f)">
                                 <i class="fas fa-trash"></i>
                             </button>
                         </td>
                     </tr>
                 </template>
                 <tr x-show="loading">
-                    <td colspan="5" class="text-center" style="padding:2rem">
+                    <td colspan="5" class="text-center p-6">
                         <i class="fas fa-spinner fa-spin"></i> Chargement...
                     </td>
                 </tr>
@@ -65,46 +73,19 @@
     </div>
 
     {{-- Pagination --}}
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1rem" x-show="total > 0">
-        <span style="font-size:.875rem;color:#888"
-              x-text="'Affichage de ' + ((currentPage-1)*perPage+1) + ' à ' + Math.min(currentPage*perPage,total) + ' sur ' + total + ' fournisseurs'">
-        </span>
-        <div style="display:flex;align-items:center;gap:.5rem">
-            <button @click="changePage(currentPage-1)" :disabled="currentPage<=1" class="btn btn--outline btn--sm">
-                <i class="fas fa-chevron-left"></i> Précédent
-            </button>
-            <span style="font-size:.875rem;padding:0 .5rem">
-                Page <span x-text="currentPage"></span> / <span x-text="lastPage"></span>
-            </span>
-            <button @click="changePage(currentPage+1)" :disabled="currentPage>=lastPage" class="btn btn--outline btn--sm">
-                Suivant <i class="fas fa-chevron-right"></i>
-            </button>
-        </div>
-    </div>
+    <x-ui.pagination label="fournisseurs" />
 
     {{-- Modal édition partagée --}}
     <x-ui.modal id="modal-edit-fournisseur" title="Modifier le fournisseur">
         <template x-if="editFourn">
-            <form method="POST" :action="'/fournisseurs/' + editFourn.id">
+            <form method="POST" :action="'/fournisseurs/' + editFourn.id" data-confirm="Voulez-vous enregistrer les modifications de ce fournisseur ?">
                 @csrf @method('PUT')
-                <div class="form-group">
-                    <label>Nom *</label>
-                    <input type="text" name="nom" class="form-control" x-model="editFourn.nom" required>
+                <x-ui.input label="Nom" name="nom" required x-model="editFourn.nom" />
+                <div class="form-row form-row--2">
+                    <x-ui.input label="Téléphone" name="telephone" x-model="editFourn.telephone" />
+                    <x-ui.input label="Email" name="email" type="email" x-model="editFourn.email" />
                 </div>
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem">
-                    <div class="form-group">
-                        <label>Téléphone</label>
-                        <input type="text" name="telephone" class="form-control" x-model="editFourn.telephone">
-                    </div>
-                    <div class="form-group">
-                        <label>Email</label>
-                        <input type="email" name="email" class="form-control" x-model="editFourn.email">
-                    </div>
-                </div>
-                <div class="form-group">
-                    <label>Entreprise</label>
-                    <input type="text" name="entreprise" class="form-control" x-model="editFourn.entreprise">
-                </div>
+                <x-ui.input label="Entreprise" name="entreprise" x-model="editFourn.entreprise" />
                 <button type="submit" class="btn btn--primary">
                     <i class="fas fa-save"></i> Enregistrer
                 </button>
@@ -116,36 +97,18 @@
 
 {{-- Modal nouveau fournisseur --}}
 <x-ui.modal id="modal-fournisseur" title="Nouveau fournisseur">
-    <form method="POST" action="{{ route('fournisseurs.store') }}">
+    <form method="POST" action="{{ route('fournisseurs.store') }}" data-confirm="Voulez-vous enregistrer ce nouveau fournisseur ?">
         @csrf
-        <div class="form-group">
-            <label>Nom *</label>
-            <input type="text" name="nom" class="form-control" required>
+        <x-ui.input label="Nom" name="nom" required />
+        <div class="form-row form-row--2">
+            <x-ui.input label="Contact" name="contact" />
+            <x-ui.input label="Téléphone" name="telephone" />
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem">
-            <div class="form-group">
-                <label>Contact</label>
-                <input type="text" name="contact" class="form-control">
-            </div>
-            <div class="form-group">
-                <label>Téléphone</label>
-                <input type="text" name="telephone" class="form-control">
-            </div>
+        <div class="form-row form-row--2">
+            <x-ui.input label="Email" name="email" type="email" />
+            <x-ui.input label="Entreprise" name="entreprise" />
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem">
-            <div class="form-group">
-                <label>Email</label>
-                <input type="email" name="email" class="form-control">
-            </div>
-            <div class="form-group">
-                <label>Entreprise</label>
-                <input type="text" name="entreprise" class="form-control">
-            </div>
-        </div>
-        <div class="form-group">
-            <label>Adresse</label>
-            <textarea name="adresse" class="form-control" rows="2"></textarea>
-        </div>
+        <x-ui.textarea label="Adresse" name="adresse" rows="2" />
         <button type="submit" class="btn btn--primary">
             <i class="fas fa-save"></i> Enregistrer
         </button>

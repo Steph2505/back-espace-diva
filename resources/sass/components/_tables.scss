@@ -1,17 +1,26 @@
-@use '../variables' as *;
-@use '../mixins' as *;
+// =============================================================================
+// TABLEAU
+//   <div class="table-wrapper">
+//       <div class="table-toolbar"> recherche + filtres + actions </div>
+//       <table class="table table--hover table--striped"> … </table>
+//       <div class="table-footer"> info + pagination </div>
+//   </div>
+//   Modificateurs : --sm  --striped  --hover  --sticky  |  th.is-sortable  td.cell-num
+// =============================================================================
+@use '../abstracts' as *;
 
 .table-wrapper {
     overflow-x: auto;
     border-radius: $radius;
     box-shadow: $shadow-sm;
     background: $white;
+    @include scrollbar;
 }
 
 .table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.875rem;
+    font-size: $fs-base;
 
     thead {
         background: $bg;
@@ -19,43 +28,110 @@
         th {
             padding: 0.75rem 1rem;
             text-align: left;
-            font-weight: 600;
-            color: #555;
+            font-weight: $fw-semibold;
             font-size: 0.78rem;
+            color: $text-label;
             text-transform: uppercase;
             letter-spacing: 0.04em;
-            border-bottom: 2px solid #e8e8e8;
+            border-bottom: 2px solid $border-strong;
             white-space: nowrap;
+
+            // Colonne triable : <th class="is-sortable is-asc">
+            &.is-sortable {
+                cursor: pointer;
+                user-select: none;
+                &:hover { color: $primary; }
+                &::after { content: '\2195'; margin-left: 0.35rem; opacity: 0.35; font-size: 0.85em; }
+                &.is-asc::after  { content: '\2191'; opacity: 1; color: $primary; }
+                &.is-desc::after { content: '\2193'; opacity: 1; color: $primary; }
+            }
         }
     }
 
     tbody {
         tr {
-            border-bottom: 1px solid #f0f0f0;
-            transition: background $transition;
-
-            &:hover { background: rgba($primary, 0.02); }
+            border-bottom: 1px solid $border-light;
+            transition: background 0.2s ease;
             &:last-child { border-bottom: none; }
         }
 
         td {
             padding: 0.75rem 1rem;
-            color: $dark;
+            color: $text;
             vertical-align: middle;
         }
     }
+
+    // Survol (actif par défaut, comme avant)
+    tbody tr:hover { background: rgba($primary, 0.02); }
+
+    &--hover tbody tr:hover { background: rgba($primary, 0.05); }
+    &--striped tbody tr:nth-child(even) { background: rgba($dark, 0.025); }
 
     &--sm {
         thead th { padding: 0.5rem 0.75rem; }
         tbody td { padding: 0.5rem 0.75rem; }
     }
+
+    // En-tête figé lors du défilement vertical (à utiliser avec .table-wrapper--scroll)
+    &--sticky thead th { position: sticky; top: 0; z-index: 1; }
+
+    // Cellules utilitaires
+    .cell-num    { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .cell-center { text-align: center; }
+    .cell-actions { text-align: right; white-space: nowrap; > * + * { margin-left: 0.25rem; } }
+    .cell-muted  { color: $text-muted; font-size: $fs-sm; }
 }
 
+.table-wrapper--scroll { max-height: 60vh; overflow-y: auto; }
+
+// ── Barre au-dessus du tableau ───────────────────────────────────────────────
+.table-toolbar {
+    @include flex-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid $border-light;
+
+    &__filters { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; flex: 1; }
+    &__actions { display: flex; gap: 0.5rem; }
+}
+
+// ── Pied de tableau : info + pagination ──────────────────────────────────────
+.table-footer {
+    padding: 0.75rem 1rem;
+    border-top: 1px solid $border-light;
+}
+
+// ── État vide ────────────────────────────────────────────────────────────────
 .table-empty {
     text-align: center;
     padding: 3rem;
-    color: #aaa;
+    color: $text-disabled;
 
     i { font-size: 2.5rem; display: block; margin-bottom: 0.75rem; }
     p { margin: 0; font-size: 0.9rem; }
+}
+
+// Champs éditables dans une cellule (quantité, prix…) : <input class="form-control form-control--sm cell-input">
+.cell-input {
+    width: 4.5rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+
+    &--prix { width: 6.5rem; }
+}
+
+// Tableau placé DANS une carte : pas d'ombre propre, juste un filet
+.table-wrapper--inset {
+    margin-top: 1.25rem;
+    box-shadow: none;
+    border: 1px solid $border-light;
+}
+
+// Lignes de pied de tableau : total et ristourne
+.table tfoot {
+    td { padding: 0.6rem 1rem; }
+    .tfoot-total td { padding: 0.75rem 1rem; font-weight: $fw-bold; border-top: 2px solid $border-strong; }
+    .tfoot-bonus td { background: rgba($success, 0.06); }
 }

@@ -11,45 +11,22 @@
         {{-- Informations personnelles --}}
         <div class="col-6">
             <div class="card">
-                <h5 class="card__title" style="margin-bottom:1rem">
-                    <i class="fas fa-user" style="color:#7B3FA0"></i> Informations personnelles
+                <h5 class="card__title mb-2">
+                    <i class="fas fa-user text-primary"></i> Informations personnelles
                 </h5>
-                <form method="POST" action="{{ route('profile.update') }}">
+                <form method="POST" action="{{ route('profile.update') }}" data-confirm="Voulez-vous mettre à jour votre profil ?" data-confirm-title="Mettre à jour le profil">
                     @csrf @method('PUT')
 
                     <div class="form-row form-row--2">
-                        <div class="form-group">
-                            <label>Prénom *</label>
-                            <input type="text" name="first_name" class="form-control"
-                                   value="{{ old('first_name', $user->first_name) }}" required>
-                            @error('first_name')<p class="form-error">{{ $message }}</p>@enderror
-                        </div>
-                        <div class="form-group">
-                            <label>Nom *</label>
-                            <input type="text" name="last_name" class="form-control"
-                                   value="{{ old('last_name', $user->last_name ?? $user->name) }}" required>
-                            @error('last_name')<p class="form-error">{{ $message }}</p>@enderror
-                        </div>
+                        <x-ui.input label="Prénom" name="first_name" required :value="old('first_name', $user->first_name)" />
+                        <x-ui.input label="Nom" name="last_name" required :value="old('last_name', $user->last_name ?? $user->name)" />
                     </div>
 
-                    <div class="form-group">
-                        <label>Adresse e-mail *</label>
-                        <input type="email" name="email" class="form-control"
-                               value="{{ old('email', $user->email) }}" required>
-                        @error('email')<p class="form-error">{{ $message }}</p>@enderror
-                    </div>
+                    <x-ui.input label="Adresse e-mail" name="email" type="email" required :value="old('email', $user->email)" />
 
-                    <div class="form-group">
-                        <label>Téléphone</label>
-                        <input type="text" name="phone" class="form-control"
-                               value="{{ old('phone', $user->phone) }}" placeholder="ex: +225 07 00 00 00">
-                    </div>
+                    <x-ui.input label="Téléphone" name="phone" :value="old('phone', $user->phone)" placeholder="ex: +225 07 00 00 00" />
 
-                    <div class="form-group">
-                        <label>Rôle</label>
-                        <input type="text" class="form-control" value="{{ $user->profils?->name ?? '—' }}" readonly
-                               style="background:#f9fafb;cursor:not-allowed">
-                    </div>
+                    <x-ui.input label="Rôle" :value="$user->profils?->name ?? '—'" readonly style="background:#f9fafb;cursor:not-allowed" />
 
                     <div class="form-group">
                         <label>Magasins assignés</label>
@@ -74,31 +51,17 @@
         {{-- Changer le mot de passe --}}
         <div class="col-6">
             <div class="card">
-                <h5 class="card__title" style="margin-bottom:1rem">
-                    <i class="fas fa-lock" style="color:#7B3FA0"></i> Changer le mot de passe
+                <h5 class="card__title mb-2">
+                    <i class="fas fa-lock text-primary"></i> Changer le mot de passe
                 </h5>
-                <form method="POST" action="{{ route('profile.password') }}">
+                <form method="POST" action="{{ route('profile.password') }}" data-confirm="Voulez-vous changer votre mot de passe ?" data-confirm-title="Changer le mot de passe" data-confirm-icon="fas fa-key">
                     @csrf
 
-                    <div class="form-group">
-                        <label>Mot de passe actuel *</label>
-                        <input type="password" name="current_password" class="form-control {{ $errors->has('current_password') ? 'is-invalid' : '' }}"
-                               placeholder="••••••••" required>
-                        @error('current_password')<p class="form-error">{{ $message }}</p>@enderror
-                    </div>
+                    <x-ui.input label="Mot de passe actuel" name="current_password" type="password" required placeholder="••••••••" />
 
-                    <div class="form-group">
-                        <label>Nouveau mot de passe *</label>
-                        <input type="password" name="password" class="form-control {{ $errors->has('password') ? 'is-invalid' : '' }}"
-                               placeholder="Minimum 8 caractères" required>
-                        @error('password')<p class="form-error">{{ $message }}</p>@enderror
-                    </div>
+                    <x-ui.input label="Nouveau mot de passe" name="password" type="password" required placeholder="Minimum 8 caractères" />
 
-                    <div class="form-group">
-                        <label>Confirmer le nouveau mot de passe *</label>
-                        <input type="password" name="password_confirmation" class="form-control"
-                               placeholder="••••••••" required>
-                    </div>
+                    <x-ui.input label="Confirmer le nouveau mot de passe" name="password_confirmation" type="password" required placeholder="••••••••" />
 
                     <x-ui.alert type="info" style="font-size:.82rem;margin-bottom:.75rem">
                         Le mot de passe doit contenir au moins 8 caractères.
@@ -113,21 +76,21 @@
             {{-- Informations du compte --}}
             <div class="card" style="margin-top:1.25rem">
                 <h5 class="card__title" style="margin-bottom:.75rem">
-                    <i class="fas fa-info-circle" style="color:#7B3FA0"></i> Informations du compte
+                    <i class="fas fa-info-circle text-primary"></i> Informations du compte
                 </h5>
                 <div style="font-size:.85rem;display:flex;flex-direction:column;gap:.5rem">
-                    <div style="display:flex;justify-content:space-between">
-                        <span style="color:#888">Statut</span>
+                    <div class="d-flex justify-between">
+                        <span class="text-muted">Statut</span>
                         <x-ui.badge :type="$user->status ? 'success' : 'danger'">
                             {{ $user->status ? 'Actif' : 'Bloqué' }}
                         </x-ui.badge>
                     </div>
-                    <div style="display:flex;justify-content:space-between">
-                        <span style="color:#888">Membre depuis</span>
+                    <div class="d-flex justify-between">
+                        <span class="text-muted">Membre depuis</span>
                         <span>{{ $user->created_at->format('d/m/Y') }}</span>
                     </div>
-                    <div style="display:flex;justify-content:space-between">
-                        <span style="color:#888">Dernière mise à jour</span>
+                    <div class="d-flex justify-between">
+                        <span class="text-muted">Dernière mise à jour</span>
                         <span>{{ $user->updated_at->format('d/m/Y H:i') }}</span>
                     </div>
                 </div>

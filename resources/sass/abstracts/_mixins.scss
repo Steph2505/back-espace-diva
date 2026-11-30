@@ -1,0 +1,173 @@
+// =============================================================================
+// ESPACE DIVA — Mixins réutilisables
+// =============================================================================
+@use 'sass:color';
+@use 'sass:map';
+@use 'sass:list';
+@use 'tokens' as *;
+@use 'functions' as *;
+
+// ── Responsive ───────────────────────────────────────────────────────────────
+// respond-to('md')  → max-width  (desktop-first, convention historique du projet)
+// respond-from('md') → min-width
+@mixin respond-to($name) {
+    @media (max-width: bp($name)) { @content; }
+}
+@mixin respond-from($name) {
+    @media (min-width: bp($name) + 1px) { @content; }
+}
+
+// ── Layout ───────────────────────────────────────────────────────────────────
+@mixin flex-center  { display: flex; align-items: center; justify-content: center; }
+@mixin flex-between { display: flex; align-items: center; justify-content: space-between; }
+@mixin flex-column  { display: flex; flex-direction: column; }
+@mixin stack($gap: 1rem) { display: flex; flex-direction: column; gap: $gap; }
+
+@mixin truncate {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@mixin visually-hidden {
+    position: absolute;
+    width: 1px; height: 1px;
+    margin: -1px; padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    border: 0;
+}
+
+// Barre de défilement fine et arrondie (Chrome, Edge, Safari ; Firefox via les propriétés standard).
+// $thumb : couleur du curseur · $size : épaisseur · $hover : couleur au survol (facultatif)
+@mixin scrollbar($thumb: $border, $size: 6px, $hover: null) {
+    &::-webkit-scrollbar { width: $size; height: $size; }
+    &::-webkit-scrollbar-track { background: transparent; }
+    &::-webkit-scrollbar-thumb {
+        background: $thumb;
+        border-radius: $radius-pill;
+        transition: background 0.2s ease;
+    }
+    @if $hover { &::-webkit-scrollbar-thumb:hover { background: $hover; } }
+
+    // Firefox ignore les pseudo-éléments -webkit : propriétés standard, réservées à lui
+    // (Chrome les préférerait aux pseudo-éléments et perdrait l'effet de survol)
+    @supports (-moz-appearance: none) {
+        scrollbar-width: thin;
+        scrollbar-color: $thumb transparent;
+    }
+}
+
+// ── Surfaces ─────────────────────────────────────────────────────────────────
+@mixin card($padding: 1.25rem) {
+    background: $white;
+    border-radius: $radius;
+    box-shadow: $shadow-sm;
+    padding: $padding;
+}
+
+@mixin elevated { box-shadow: $shadow; }
+
+// ── Focus ────────────────────────────────────────────────────────────────────
+// Anneau de focus aux couleurs de la charte (accessibilité clavier).
+@mixin focus-ring($c: $primary) {
+    outline: none;
+    border-color: $c;
+    box-shadow: 0 0 0 $focus-ring-width rgba($c, $focus-ring-alpha);
+}
+
+@mixin focus-visible-ring($c: $primary) {
+    &:focus-visible {
+        outline: 2px solid $c;
+        outline-offset: 2px;
+    }
+}
+
+// ── Contrôles de formulaire (input, select, textarea, date…) ─────────────────
+@mixin control-base {
+    width: 100%;
+    min-height: $control-height;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid $border;
+    border-radius: $radius-sm;
+    font-family: inherit;
+    font-size: $fs-base;
+    line-height: 1.4;
+    color: $text;
+    background-color: $white;
+    transition: $transition;
+    outline: none;
+
+    &::placeholder { color: $text-disabled; }
+    &:hover:not(:disabled):not([readonly]) { border-color: tint($primary, 40%); }
+    &:focus { @include focus-ring; }
+    &:disabled, &[readonly] { background-color: $bg; color: $text-muted; cursor: not-allowed; }
+}
+
+@mixin control-state($c) {
+    border-color: $c;
+    &:focus { @include focus-ring($c); }
+}
+
+// ── Boutons ──────────────────────────────────────────────────────────────────
+// Plein : fond coloré, texte blanc.
+@mixin button-solid($name) {
+    $base: color($name);
+    background: $base;
+    color: $white;
+    border-color: $base;
+
+    &:hover:not(:disabled) {
+        background: color($name, 'dark');
+        border-color: color($name, 'dark');
+        color: $white;
+    }
+    &:focus-visible { box-shadow: 0 0 0 $focus-ring-width rgba($base, 0.3); }
+}
+
+// Contour : transparent, se remplit au survol.
+@mixin button-outline($name) {
+    $base: color($name);
+    background: transparent;
+    color: $base;
+    border-color: $base;
+
+    &:hover:not(:disabled) { background: $base; color: $white; }
+    &:focus-visible { box-shadow: 0 0 0 $focus-ring-width rgba($base, 0.3); }
+}
+
+// Doux : fond teinté (action secondaire discrète).
+@mixin button-soft($name) {
+    $base: color($name);
+    background: rgba($base, 0.1);
+    color: color($name, 'dark');
+    border-color: transparent;
+
+    &:hover:not(:disabled) { background: rgba($base, 0.2); }
+}
+
+// ── Pastilles : badge, tag ───────────────────────────────────────────────────
+@mixin badge-variant($c) {
+    background: rgba($c, 0.12);
+    color: color.adjust($c, $lightness: -8%);
+    border: 1px solid rgba($c, 0.25);
+}
+
+// ── Alertes ──────────────────────────────────────────────────────────────────
+@mixin alert-variant($name) {
+    $base: color($name);
+    background: rgba($base, 0.08);
+    color: color($name, 'dark');
+    border-color: rgba($base, 0.2);
+    border-left-color: $base;
+}
+
+// ── Génère une classe par couleur de la palette ──────────────────────────────
+// @include each-color using ($name) { … }  →  .x--primary, .x--danger, …
+@mixin each-color($exclude: ()) {
+    @each $name, $_ in $palette {
+        @if not list.index($exclude, $name) {
+            &--#{$name} { @content($name); }
+        }
+    }
+}

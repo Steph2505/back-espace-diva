@@ -21,6 +21,9 @@
             @if(session('success'))
                 <x-ui.alert type="success">{{ session('success') }}</x-ui.alert>
             @endif
+            @if(session('warning'))
+                <x-ui.alert type="warning">{{ session('warning') }}</x-ui.alert>
+            @endif
             @if(session('error'))
                 <x-ui.alert type="danger">{{ session('error') }}</x-ui.alert>
             @endif
@@ -37,6 +40,9 @@
             {{ $slot }}
         </main>
     </div>
+
+    {{-- Confirmation globale (enregistrer, créer, mettre à jour…) --}}
+    <x-ui.confirm-dialog />
 
 </body>
 </html>

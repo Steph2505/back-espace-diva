@@ -31,6 +31,10 @@ class Handler extends ExceptionHandler
 
     protected function unauthenticated($request, AuthenticationException $exception)
     {
-        return response()->json(['message' => 'Non authentifié'], 401);
+        if ($request->expectsJson() || $request->is('api/login', 'api/forget-password', 'api/reset-password')) {
+            return response()->json(['message' => 'Non authentifié'], 401);
+        }
+
+        return redirect()->guest(route('login'));
     }
 }

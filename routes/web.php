@@ -29,10 +29,15 @@ Route::get('/password/reset/{token}',   [PasswordResetController::class, 'showRe
 Route::post('/password/reset',          [PasswordResetController::class, 'resetPassword'])->name('password.update');
 
 // ─── Routes protégées ──────────────────────────────────────────────────────────
-Route::middleware(['auth', 'magasin.access'])->group(function () {
+Route::middleware(['auth', 'active', 'magasin.access'])->group(function () {
 
     // Dashboard
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+
+    // Guide de style (catalogue des composants UI) — environnement local uniquement
+    if (app()->environment('local')) {
+        Route::view('/styleguide', 'styleguide')->name('styleguide');
+    }
 
     // Profil utilisateur connecté
     Route::get('/profile',          [ProfileController::class, 'index'])->name('profile.index');
@@ -52,8 +57,8 @@ Route::middleware(['auth', 'magasin.access'])->group(function () {
     Route::post('/categories',                          [CategorieController::class, 'webStore'])->name('categories.store');
     Route::put('/categories/{id}',                      [CategorieController::class, 'webUpdate'])->name('categories.update');
     Route::delete('/categories/{id}',                   [CategorieController::class, 'webDestroy'])->name('categories.destroy');
-    Route::post('/sous-categories',                     [CategorieController::class, 'storeSousCategorie'])->name('sous_categories.store');
     Route::post('/unites',                              [\App\Http\Controllers\UniteController::class, 'store'])->name('unites.store');
+    Route::post('/type-stocks',                         [\App\Http\Controllers\TypeStockController::class, 'store'])->name('type_stocks.store');
 
     // ─── Stock ────────────────────────────────────────────────────────────────
     Route::get('/stock',                 [StockController::class, 'index'])->name('stock.index');

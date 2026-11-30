@@ -16,7 +16,7 @@ class Access_right extends Model
 
     public function users(): BelongsToMany
     {
-        return $this->belongsToMany(User::class);
+        return $this->belongsToMany(User::class, 'user_access_rights', 'access_right_id', 'user_id');
     }
 
 }

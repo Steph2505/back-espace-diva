@@ -1,11 +1,9 @@
-@use '../variables' as *;
-@use '../mixins' as *;
+@use '../abstracts' as *;
 
 .navbar {
     height: $navbar-height;
     background: $white;
     box-shadow: $shadow-sm;
-    margin-left: $sidebar-width;
     position: sticky;
     top: 0;
     z-index: 999;
@@ -17,6 +15,8 @@
         display: flex;
         align-items: center;
         gap: 1rem;
+        flex: 1;
+        min-width: 0;          // laisse la recherche rétrécir au lieu d'élargir toute la barre
     }
 
     &__toggle {
@@ -75,6 +75,12 @@
         font-size: 0.85rem;
         color: $dark;
 
+        &-info {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.2;
+        }
+
         &-avatar {
             width: 28px;
             height: 28px;
@@ -87,7 +93,26 @@
         }
     }
 
-    @include respond-to('lg') {
-        margin-left: 0;
+    // ── Petits écrans : tout doit tenir dans la largeur de l'appareil ──
+    @include respond-to('md') {
+        padding: 0 0.75rem;
+        gap: 0.5rem;
+
+        &__left { gap: 0.5rem; }
+
+        &__search {
+            flex: 1;
+            min-width: 0;
+            input { width: 100%; }
+        }
+
+        &__right { gap: 0.25rem; flex-shrink: 0; }
+
+        // seul l'avatar reste visible : nom, rôle et flèche sont masqués
+        &__user {
+            padding: 0.2rem;
+            background: transparent;
+            &-info, .fa-chevron-down { display: none; }
+        }
     }
 }

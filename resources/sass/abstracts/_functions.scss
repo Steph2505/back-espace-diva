@@ -1,0 +1,48 @@
+// =============================================================================
+// ESPACE DIVA — Fonctions
+// =============================================================================
+@use 'sass:map';
+@use 'sass:color';
+@use 'tokens' as *;
+
+// color('danger') | color('danger', 'dark') | color('primary', 'light')
+@function color($name, $variant: 'base') {
+    @if not map.has_key($palette, $name) {
+        @error "Couleur inconnue « #{$name} ». Disponibles : #{map.keys($palette)}";
+    }
+    @return map.get(map.get($palette, $name), $variant);
+}
+
+// space(3) → 0.75rem
+@function space($key) {
+    @if not map.has_key($spacers, $key) {
+        @error "Espacement inconnu « #{$key} ». Disponibles : #{map.keys($spacers)}";
+    }
+    @return map.get($spacers, $key);
+}
+
+// z('modal') → 2000
+@function z($layer) {
+    @if not map.has_key($z-index, $layer) {
+        @error "Couche z-index inconnue « #{$layer} ».";
+    }
+    @return map.get($z-index, $layer);
+}
+
+// bp('md') → 768px
+@function bp($name) {
+    @return map.get($breakpoints, $name);
+}
+
+// tint($c, 90%) : éclaircit vers le blanc | shade($c, 10%) : assombrit vers le noir
+@function tint($c, $amount) {
+    @return color.mix(white, $c, $amount);
+}
+@function shade($c, $amount) {
+    @return color.mix(black, $c, $amount);
+}
+
+// Couleur de survol standard d'un bouton
+@function hover-of($c) {
+    @return color.adjust($c, $lightness: -8%);
+}

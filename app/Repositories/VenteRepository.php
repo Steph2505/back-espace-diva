@@ -16,7 +16,7 @@ class VenteRepository extends ResourceRepository
         string $statut = null,
         int $magasinId = null,
         int $perPage = 15,
-        array $magasinIds = [],
+        ?array $magasinIds = null,
         string $numero = null,
         string $dateDebut = null,
         string $dateFin = null,
@@ -36,7 +36,8 @@ class VenteRepository extends ResourceRepository
             ->when($dateDebut, fn($q) => $q->whereDate('date_vente', '>=', $dateDebut))
             ->when($dateFin,   fn($q) => $q->whereDate('date_vente', '<=', $dateFin))
             ->when($magasinId, fn($q) => $q->where('magasin_id', $magasinId))
-            ->when(!$magasinId && !empty($magasinIds), fn($q) => $q->whereIn('magasin_id', $magasinIds))
+            // null = aucune restriction (super admin) ; un tableau limite aux magasins accessibles, même vide (rien à voir)
+            ->when($magasinIds !== null, fn($q) => $q->whereIn('magasin_id', $magasinIds))
             ->latest()
             ->paginate($perPage);
     }
@@ -47,14 +48,15 @@ class VenteRepository extends ResourceRepository
             ->findOrFail($id);
     }
 
-    public function statsJour(int $magasinId = null, array $magasinIds = []): array
+    public function statsJour(int $magasinId = null, ?array $magasinIds = null): array
     {
         $query = Vente::where('statut', 'validée')
             ->whereDate('date_vente', today());
 
         if ($magasinId) {
             $query->where('magasin_id', $magasinId);
-        } elseif (!empty($magasinIds)) {
+        } elseif ($magasinIds !== null) {
+            // null = tous les magasins (super admin) ; un tableau limite aux magasins accessibles, même vide (aucune vente visible)
             $query->whereIn('magasin_id', $magasinIds);
         }
 
@@ -64,7 +66,7 @@ class VenteRepository extends ResourceRepository
         ];
     }
 
-    public function statsMois(int $magasinId = null, array $magasinIds = []): array
+    public function statsMois(int $magasinId = null, ?array $magasinIds = null): array
     {
         $query = Vente::where('statut', 'validée')
             ->whereMonth('date_vente', now()->month)
@@ -72,7 +74,8 @@ class VenteRepository extends ResourceRepository
 
         if ($magasinId) {
             $query->where('magasin_id', $magasinId);
-        } elseif (!empty($magasinIds)) {
+        } elseif ($magasinIds !== null) {
+            // null = tous les magasins (super admin) ; un tableau limite aux magasins accessibles, même vide (aucune vente visible)
             $query->whereIn('magasin_id', $magasinIds);
         }
 
@@ -82,16 +85,35 @@ class VenteRepository extends ResourceRepository
         ];
     }
 
-    public function ventesParJour(int $jours = 7, int $magasinId = null, array $magasinIds = []): array
+    /**
+     * Ventes validées des N derniers jours (aujourd'hui compris), un point par jour :
+     * les jours sans vente sont présents avec un total à 0.
+     *
+     * @return array<int, array{jour:string, total:float, nombre:int}>
+     */
+    public function ventesParJour(int $jours = 7, int $magasinId = null, ?array $magasinIds = null): array
     {
-        return Vente::selectRaw('DATE(date_vente) as jour, SUM(montant_total) as total, COUNT(*) as nombre')
+        $debut = today()->subDays($jours - 1);
+
+        $lignes = Vente::selectRaw('DATE(date_vente) as jour, SUM(montant_total) as total, COUNT(*) as nombre')
             ->where('statut', 'validée')
-            ->where('date_vente', '>=', now()->subDays($jours))
+            ->whereDate('date_vente', '>=', $debut)
             ->when($magasinId, fn($q) => $q->where('magasin_id', $magasinId))
-            ->when(!$magasinId && !empty($magasinIds), fn($q) => $q->whereIn('magasin_id', $magasinIds))
+            ->when(!$magasinId && $magasinIds !== null, fn($q) => $q->whereIn('magasin_id', $magasinIds))
             ->groupBy('jour')
-            ->orderBy('jour')
             ->get()
-            ->toArray();
+            ->keyBy('jour');
+
+        $serie = [];
+        for ($i = 0; $i < $jours; $i++) {
+            $jour    = $debut->copy()->addDays($i)->toDateString();
+            $serie[] = [
+                'jour'   => $jour,
+                'total'  => (float) ($lignes[$jour]->total ?? 0),
+                'nombre' => (int) ($lignes[$jour]->nombre ?? 0),
+            ];
+        }
+
+        return $serie;
     }
 }

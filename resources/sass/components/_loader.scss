@@ -1,0 +1,92 @@
+// =============================================================================
+// INDICATEURS DE CHARGEMENT (voir resources/js/modules/loader.js)
+//   .top-loader     barre de progression en haut de l'écran (requêtes AJAX, navigation)
+//   .busy-overlay   voile + spinner + message pendant l'envoi d'un formulaire
+//   .table-wrapper.is-fetching   tableau estompé avec spinner pendant un rechargement
+// Tous apparaissent avec un léger délai : une réponse rapide ne fait pas clignoter l'écran.
+// =============================================================================
+@use '../abstracts' as *;
+
+// ── Barre de progression ─────────────────────────────────────────────────────
+.top-loader {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    z-index: z('toast') + 600;      // au-dessus de tout, y compris des boîtes de dialogue
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+
+    &.is-active { opacity: 1; }
+
+    &__bar {
+        width: 0;
+        height: 100%;
+        border-radius: 0 3px 3px 0;
+        background: linear-gradient(90deg, $primary, $secondary);
+        box-shadow: 0 0 8px rgba($primary, 0.55);
+        transition: width 0.25s ease;
+    }
+}
+
+// ── Voile d'envoi (enregistrement, connexion, suppression…) ──────────────────
+.busy-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: z('toast') + 500;
+    @include flex-center;
+    background: rgba($white, 0.62);
+    backdrop-filter: blur(1px);
+    // n'apparaît qu'après 150 ms : pas de flash quand la réponse est immédiate
+    animation: loader-fade-in 0.2s ease 0.15s both;
+
+    &[hidden] { display: none; }
+
+    &__box {
+        @include flex-column;
+        align-items: center;
+        gap: 0.75rem;
+        min-width: 13rem;
+        padding: 1.5rem 2rem;
+        text-align: center;
+        background: $white;
+        border-radius: $radius-lg;
+        box-shadow: $shadow-lg;
+    }
+
+    &__text { margin: 0; font-size: $fs-base; font-weight: $fw-medium; color: $text; }
+}
+
+// ── Tableau en cours de rechargement ─────────────────────────────────────────
+.table-wrapper.is-fetching {
+    position: relative;
+
+    &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        background: rgba($white, 0.55);
+        animation: loader-fade-in 0.2s ease 0.2s both;
+    }
+
+    &::before {
+        content: '';
+        position: absolute;
+        top: 50%; left: 50%;
+        z-index: 3;
+        width: 1.7rem; height: 1.7rem;
+        margin: -0.85rem 0 0 -0.85rem;
+        border: 3px solid rgba($primary, 0.2);
+        border-top-color: $primary;
+        border-radius: 50%;
+        animation: loader-fade-in 0.2s ease 0.2s both, spinner-rotate 0.7s linear infinite;
+    }
+}
+
+@keyframes loader-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+    .busy-overlay, .table-wrapper.is-fetching::after, .table-wrapper.is-fetching::before { animation-duration: 0.01s; }
+    .top-loader__bar { transition: none; }
+}

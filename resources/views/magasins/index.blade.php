@@ -1,6 +1,6 @@
 <x-layout.app title="Magasins">
 
-<div x-data="magasinsSearch()" x-init="init()">
+<div x-data="magasinsSearch()">
 
     <div class="page-header">
         <div class="page-header__title">
@@ -11,12 +11,19 @@
         </button>
     </div>
 
-    <div style="margin-bottom:1.5rem;max-width:320px">
-        <input type="text" x-model="filters.search" @input.debounce.300ms="filtrer()"
-               class="form-control" placeholder="Rechercher un magasin...">
+    {{-- Suppression réussie --}}
+    <div x-show="flash" x-cloak x-transition>
+        <x-ui.alert type="success"><span x-text="flash"></span></x-ui.alert>
     </div>
 
-    <div class="table-wrapper">
+    {{-- Recherche centrée --}}
+    <div class="search-bar field-icon">
+        <i class="fas fa-search"></i>
+        <input type="search" x-model="filters.search" @input.debounce.300ms="filtrer()"
+               class="form-control" placeholder="Rechercher un magasin (nom ou localisation)...">
+    </div>
+
+    <div class="table-wrapper" :class="{ 'is-fetching': loading }">
         <table class="table">
             <thead>
                 <tr>
@@ -36,14 +43,15 @@
                             <button class="btn btn--outline btn--sm" @click="ouvrirEdit(m)" title="Modifier">
                                 <i class="fas fa-pen"></i>
                             </button>
-                            <button class="btn btn--outline-danger btn--sm" @click="supprimerMagasin(m.id)" title="Supprimer">
+<button class="btn btn--outline-danger btn--sm" :class="{ 'is-blocked': m.delete_blocker }"
+                                    :title="m.delete_blocker || 'Supprimer'" @click="supprimerMagasin(m)">
                                 <i class="fas fa-trash"></i>
                             </button>
                         </td>
                     </tr>
                 </template>
                 <tr x-show="loading">
-                    <td colspan="4" class="text-center" style="padding:2rem">
+                    <td colspan="4" class="text-center p-6">
                         <i class="fas fa-spinner fa-spin"></i> Chargement...
                     </td>
                 </tr>
@@ -58,37 +66,16 @@
     </div>
 
     {{-- Pagination --}}
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1rem" x-show="total > 0">
-        <span style="font-size:.875rem;color:#888"
-              x-text="'Page ' + currentPage + ' / ' + lastPage + ' — ' + total + ' magasin(s)'">
-        </span>
-        <div style="display:flex;align-items:center;gap:.5rem">
-            <button @click="changePage(currentPage-1)" :disabled="currentPage<=1" class="btn btn--outline btn--sm">
-                <i class="fas fa-chevron-left"></i>
-            </button>
-            <button @click="changePage(currentPage+1)" :disabled="currentPage>=lastPage" class="btn btn--outline btn--sm">
-                <i class="fas fa-chevron-right"></i>
-            </button>
-        </div>
-    </div>
+    <x-ui.pagination label="magasin(s)" compact />
 
     {{-- Modal édition partagée --}}
     <x-ui.modal id="modal-edit-magasin" title="Modifier le magasin">
         <template x-if="editMag">
-            <form method="POST" :action="'/magasins/' + editMag.id">
+            <form method="POST" :action="'/magasins/' + editMag.id" data-confirm="Voulez-vous enregistrer les modifications de ce magasin ?">
                 @csrf @method('PUT')
-                <div class="form-group">
-                    <label>Nom *</label>
-                    <input type="text" name="entitled" class="form-control" x-model="editMag.entitled" required>
-                </div>
-                <div class="form-group">
-                    <label>Localisation *</label>
-                    <input type="text" name="localisation" class="form-control" x-model="editMag.localisation" required>
-                </div>
-                <div class="form-group">
-                    <label>Description</label>
-                    <textarea name="description" class="form-control" rows="2" x-model="editMag.description"></textarea>
-                </div>
+                <x-ui.input label="Nom" name="entitled" required x-model="editMag.entitled" />
+                <x-ui.input label="Localisation" name="localisation" required x-model="editMag.localisation" />
+                <x-ui.textarea label="Description" name="description" rows="2" x-model="editMag.description" />
                 <button type="submit" class="btn btn--primary">
                     <i class="fas fa-save"></i> Enregistrer
                 </button>
@@ -100,20 +87,11 @@
 
 {{-- Modal nouveau magasin --}}
 <x-ui.modal id="modal-magasin" title="Nouveau magasin">
-    <form method="POST" action="{{ route('magasins.store') }}">
+    <form method="POST" action="{{ route('magasins.store') }}" data-confirm="Voulez-vous enregistrer ce nouveau magasin ?">
         @csrf
-        <div class="form-group">
-            <label>Nom *</label>
-            <input type="text" name="entitled" class="form-control" required>
-        </div>
-        <div class="form-group">
-            <label>Localisation *</label>
-            <input type="text" name="localisation" class="form-control" required>
-        </div>
-        <div class="form-group">
-            <label>Description</label>
-            <textarea name="description" class="form-control" rows="2"></textarea>
-        </div>
+        <x-ui.input label="Nom" name="entitled" required />
+        <x-ui.input label="Localisation" name="localisation" required />
+        <x-ui.textarea label="Description" name="description" rows="2" />
         <button type="submit" class="btn btn--primary">
             <i class="fas fa-save"></i> Enregistrer
         </button>

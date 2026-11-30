@@ -1,0 +1,55 @@
+// =============================================================================
+// MENU DÉROULANT (actions de ligne, filtres)
+//   <div class="dropdown" x-data="{open:false}" @click.outside="open=false">
+//       <button class="btn btn--ghost btn--icon" @click="open=!open"><i class="fas fa-ellipsis-v"></i></button>
+//       <div class="dropdown__menu" x-show="open">
+//           <a class="dropdown__item" href="#">Modifier</a>
+//           <div class="dropdown__divider"></div>
+//           <button class="dropdown__item dropdown__item--danger">Supprimer</button>
+//       </div>
+//   </div>
+// =============================================================================
+@use '../abstracts' as *;
+
+.dropdown {
+    position: relative;
+    display: inline-block;
+
+    &__menu {
+        position: absolute;
+        top: calc(100% + 4px);
+        right: 0;
+        min-width: 11rem;
+        padding: 0.35rem;
+        background: $white;
+        border: 1px solid $border-strong;
+        border-radius: $radius;
+        box-shadow: $shadow;
+        z-index: z('dropdown');
+
+        &--left { right: auto; left: 0; }
+    }
+
+    &__item {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        width: 100%;
+        padding: 0.5rem 0.75rem;
+        border: 0;
+        border-radius: $radius-sm;
+        background: none;
+        color: $text;
+        font-size: $fs-base;
+        text-align: left;
+        cursor: pointer;
+        transition: background 0.15s ease;
+
+        i { width: 1rem; text-align: center; color: $text-muted; font-size: 0.85em; }
+        &:hover { background: rgba($primary, 0.07); color: $primary-dark; }
+
+        &--danger { color: $danger; i { color: $danger; } &:hover { background: rgba($danger, 0.08); color: $danger; } }
+    }
+
+    &__divider { height: 1px; margin: 0.35rem 0; background: $border-light; }
+}

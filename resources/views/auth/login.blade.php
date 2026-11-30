@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Connexion — Espace DIVA</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-    @vite(['resources/sass/app.scss'])
+    @vite(['resources/sass/app.scss', 'resources/js/auth.js'])
     <style>
         body { display:flex; align-items:center; justify-content:center; min-height:100vh; background: linear-gradient(135deg, #7B3FA0 0%, #2C3E50 100%); }
         .login-box { background:#fff; border-radius:16px; padding:2.5rem; width:100%; max-width:400px; box-shadow: 0 20px 60px rgba(0,0,0,.2); }
@@ -29,16 +29,9 @@
 
         <form method="POST" action="{{ route('login.post') }}">
             @csrf
-            <div class="form-group">
-                <label>Adresse e-mail</label>
-                <input type="email" name="email" class="form-control {{ $errors->has('email') ? 'is-invalid' : '' }}"
-                       value="{{ old('email') }}" placeholder="vous@exemple.com" required autofocus>
-            </div>
-            <div class="form-group">
-                <label>Mot de passe</label>
-                <input type="password" name="password" class="form-control" placeholder="••••••••" required>
-            </div>
-            <button type="submit" class="btn btn--primary btn--block" style="margin-top:.5rem">
+            <x-ui.input label="Adresse e-mail" name="email" type="email" required :value="old('email')" placeholder="vous@exemple.com" autofocus />
+            <x-ui.input label="Mot de passe" name="password" type="password" required placeholder="••••••••" />
+            <button type="submit" class="btn btn--primary btn--block mt-1">
                 <i class="fas fa-sign-in-alt"></i> Se connecter
             </button>
         </form>

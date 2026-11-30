@@ -1,22 +1,40 @@
-@use '../variables' as *;
-@use '../mixins' as *;
+// =============================================================================
+// ALERTE (message inline)
+//   <div class="alert alert--success"><i class="fas fa-check-circle"></i><div>…</div></div>
+//   Éléments : .alert__title  .alert__close   |  Modificateur : --compact
+// =============================================================================
+@use '../abstracts' as *;
 
 .alert {
     display: flex;
     align-items: flex-start;
     gap: 0.75rem;
     padding: 0.85rem 1rem;
-    border-radius: $radius-sm;
-    font-size: 0.875rem;
     margin-bottom: 1rem;
     border: 1px solid transparent;
+    border-left-width: 4px;
+    border-radius: $radius-sm;
+    font-size: $fs-base;
 
-    &--success { background: rgba($success, 0.08); color: darken($success, 10%); border-color: rgba($success, 0.2); }
-    &--danger  { background: rgba($danger,  0.08); color: darken($danger,  10%); border-color: rgba($danger,  0.2); }
-    &--warning { background: rgba($warning, 0.08); color: darken($warning, 15%); border-color: rgba($warning, 0.2); }
-    &--info    { background: rgba($info,    0.08); color: darken($info,    10%); border-color: rgba($info,    0.2); }
+    @include each-color using ($name) { @include alert-variant($name); }
 
-    i { margin-top: 2px; flex-shrink: 0; }
-
+    > i { margin-top: 2px; flex-shrink: 0; }
     p { margin: 0; }
+
+    &__title { display: block; font-weight: $fw-semibold; margin-bottom: 0.15rem; }
+
+    &__close {
+        margin-left: auto;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        opacity: 0.55;
+        font-size: 1.1rem;
+        line-height: 1;
+        cursor: pointer;
+        &:hover { opacity: 1; }
+    }
+
+    &--compact { padding: 0.5rem 0.75rem; font-size: $fs-sm; }
 }

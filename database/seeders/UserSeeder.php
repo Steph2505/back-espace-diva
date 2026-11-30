@@ -14,14 +14,6 @@ class UserSeeder extends Seeder
     {
         // ─── Magasins ─────────────────────────────────────────────────────────
         $magasin1 = Magasin::firstOrCreate(
-            ['entitled' => 'Magasin Central'],
-            ['description' => 'Magasin principal', 'localisation' => 'Dakar']
-        );
-        $magasin2 = Magasin::firstOrCreate(
-            ['entitled' => 'Magasin Nord'],
-            ['description' => 'Antenne nord', 'localisation' => 'Saint-Louis']
-        );
-        Magasin::firstOrCreate(
             ['entitled' => 'Boutique ED'],
             ['description' => 'Boutique Espace DIVA — ventes directes', 'localisation' => 'Dakar']
         );
@@ -73,7 +65,7 @@ class UserSeeder extends Seeder
 
         // ─── Assignation des magasins ──────────────────────────────────────────
         // Super admin n'a pas besoin d'affectation (accès global)
-        $admin->magasins()->syncWithoutDetaching([$magasin1->id, $magasin2->id]);
+        $admin->magasins()->syncWithoutDetaching([$magasin1->id]);
         $gestionnaire->magasins()->syncWithoutDetaching([$magasin1->id]);
     }
 }

@@ -36,7 +36,7 @@ class UserRepository extends ResourceRepository
         $user->last_name = $data['last_name'];
         $user->first_name = $data['first_name'];
         $user->email = $data['email'];
-        $user->phone = $data['phone'];
+        $user->phone = $data['phone'] ?? null;
         $user->profil_id = $data['profil_id'];
         // Générer un mot de passe aléatoire sécurisé
         $password = Str::password(12, symbols: true);
@@ -92,13 +92,16 @@ class UserRepository extends ResourceRepository
     public function pagination($search = null, $perPage = 10){
 
         try {
-            $users = $this->model->with(['profils', 'magasins']);
+            $users = $this->model->with(['profils', 'magasins'])->withCount(\App\Models\User::ACTIVITY_COUNTS);
     
             if(isset($users)){
     
                 if($search){
                     $users = $users->where(function ($query) use ($search){
-                        $query->where('name','LIKE', "%$search%");
+                        $query->where('name','LIKE', "%$search%")
+                              ->orWhere('first_name','LIKE', "%$search%")
+                              ->orWhere('last_name','LIKE', "%$search%")
+                              ->orWhere('email','LIKE', "%$search%");
                     });
                 }
                 

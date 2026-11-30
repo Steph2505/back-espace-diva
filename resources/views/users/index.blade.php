@@ -7,7 +7,7 @@
     window.__accessRights = @json($accessRights->map(fn($r) => ['id' => $r->id, 'name' => $r->name, 'code' => $r->code]));
 </script>
 
-<div x-data="usersSearch()" x-init="init()">
+<div x-data="usersSearch()">
 
     <div class="page-header">
         <div class="page-header__title">
@@ -18,13 +18,19 @@
         </button>
     </div>
 
-    {{-- Barre de recherche AJAX --}}
-    <div style="margin-bottom:1.5rem;max-width:320px">
-        <input type="text" x-model="filters.search" @input.debounce.300ms="filtrer()"
+    {{-- Suppression réussie --}}
+    <div x-show="flash" x-cloak x-transition>
+        <x-ui.alert type="success"><span x-text="flash"></span></x-ui.alert>
+    </div>
+
+    {{-- Recherche centrée --}}
+    <div class="search-bar field-icon">
+        <i class="fas fa-search"></i>
+        <input type="search" x-model="filters.search" @input.debounce.300ms="filtrer()"
                class="form-control" placeholder="Rechercher par nom, email...">
     </div>
 
-    <div class="table-wrapper">
+    <div class="table-wrapper" :class="{ 'is-fetching': loading }">
         <table class="table">
             <thead>
                 <tr>
@@ -68,18 +74,19 @@
                             <button class="btn btn--outline btn--sm" @click="ouvrirEdit(u)" title="Modifier">
                                 <i class="fas fa-pen"></i>
                             </button>
-                            <button class="btn btn--ghost btn--sm" @click="changerStatut(u.id)"
-                                    :title="u.status ? 'Bloquer' : 'Activer'">
+                            <button class="btn btn--ghost btn--sm" :class="{ 'is-blocked': u.status_blocker }" @click="changerStatut(u)"
+                                    :title="u.status_blocker || (u.status ? 'Bloquer' : 'Activer')">
                                 <i :class="u.status ? 'fas fa-toggle-on text-success' : 'fas fa-toggle-off text-danger'"></i>
                             </button>
-                            <button class="btn btn--outline-danger btn--sm" @click="supprimerUser(u.id)" title="Supprimer">
+<button class="btn btn--outline-danger btn--sm" :class="{ 'is-blocked': u.delete_blocker }"
+                                    :title="u.delete_blocker || 'Supprimer'" @click="supprimerUser(u)">
                                 <i class="fas fa-trash"></i>
                             </button>
                         </td>
                     </tr>
                 </template>
                 <tr x-show="loading">
-                    <td colspan="6" class="text-center" style="padding:2rem">
+                    <td colspan="6" class="text-center p-6">
                         <i class="fas fa-spinner fa-spin"></i> Chargement...
                     </td>
                 </tr>
@@ -94,65 +101,38 @@
     </div>
 
     {{-- Pagination --}}
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1rem" x-show="total > 0">
-        <span style="font-size:.875rem;color:#888"
-              x-text="'Affichage de ' + ((currentPage-1)*perPage+1) + ' à ' + Math.min(currentPage*perPage,total) + ' sur ' + total + ' utilisateurs'">
-        </span>
-        <div style="display:flex;align-items:center;gap:.5rem">
-            <button @click="changePage(currentPage-1)" :disabled="currentPage<=1" class="btn btn--outline btn--sm">
-                <i class="fas fa-chevron-left"></i> Précédent
-            </button>
-            <span style="font-size:.875rem;padding:0 .5rem">
-                Page <span x-text="currentPage"></span> / <span x-text="lastPage"></span>
-            </span>
-            <button @click="changePage(currentPage+1)" :disabled="currentPage>=lastPage" class="btn btn--outline btn--sm">
-                Suivant <i class="fas fa-chevron-right"></i>
-            </button>
-        </div>
-    </div>
+    <x-ui.pagination label="utilisateurs" />
 
     {{-- Modal modifier utilisateur (shared) --}}
     <x-ui.modal id="modal-edit-user" title="Modifier l'utilisateur">
         <template x-if="editUser">
-            <form method="POST" :action="'/users/' + editUser.id">
+            <form method="POST" :action="'/users/' + editUser.id" data-confirm="Voulez-vous mettre à jour cet utilisateur ?">
                 @csrf @method('PUT')
 
                 {{-- Noms --}}
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:.75rem">
-                    <div class="form-group">
-                        <label>Prénom *</label>
-                        <input type="text" name="first_name" class="form-control" x-model="editUser.first_name" required>
-                    </div>
-                    <div class="form-group">
-                        <label>Nom *</label>
-                        <input type="text" name="last_name" class="form-control" x-model="editUser.last_name" required>
-                    </div>
+                <div class="form-row form-row--2" style="margin-bottom:.75rem">
+                    <x-ui.input label="Prénom" name="first_name" required x-model="editUser.first_name" />
+                    <x-ui.input label="Nom" name="last_name" required x-model="editUser.last_name" />
                 </div>
 
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:.75rem">
-                    <div class="form-group">
-                        <label>Email *</label>
-                        <input type="email" name="email" class="form-control" x-model="editUser.email" required>
-                    </div>
-                    <div class="form-group">
-                        <label>Téléphone</label>
-                        <input type="text" name="phone" class="form-control" x-model="editUser.phone">
-                    </div>
+                <div class="form-row form-row--2" style="margin-bottom:.75rem">
+                    <x-ui.input label="Email" name="email" type="email" required x-model="editUser.email" />
+                    <x-ui.input label="Téléphone" name="phone" x-model="editUser.phone" />
                 </div>
 
-                <div class="form-group" style="margin-bottom:.75rem">
-                    <label>Profil *</label>
-                    <select name="profil_id" class="form-control" x-model="editUser.profil_id" required>
+                <x-ui.select label="Profil" name="profil_id" required x-model="editUser.profil_id" wrapper-style="margin-bottom:.75rem">
                         <option value="">-- Choisir --</option>
                         <template x-for="p in profils" :key="p.id">
                             <option :value="p.id" x-text="p.name" :selected="editUser.profil_id == p.id"></option>
                         </template>
-                    </select>
-                </div>
+                </x-ui.select>
 
-                {{-- Magasins multi-select ergonomique --}}
+                {{-- Magasins multi-select ergonomique (obligatoire) --}}
                 <div class="form-group" style="margin-bottom:.75rem">
-                    <label style="font-weight:600;margin-bottom:.4rem;display:block">Magasins accessibles</label>
+                    <label style="font-weight:600;margin-bottom:.4rem;display:block">
+                        Magasins accessibles <span style="color:#dc2626">*</span>
+                        <span style="font-weight:400;font-size:.75rem;color:#6b7280;margin-left:.35rem">— au moins un requis</span>
+                    </label>
                     <div style="border:1px solid #e5e7eb;border-radius:.5rem;padding:.5rem;max-height:140px;overflow-y:auto;display:flex;flex-wrap:wrap;gap:.35rem">
                         <template x-for="m in magasins" :key="m.id">
                             <label style="display:inline-flex;align-items:center;gap:.35rem;padding:.3rem .6rem;border-radius:.375rem;cursor:pointer;font-size:.82rem;border:1px solid transparent;transition:all .15s"
@@ -173,7 +153,7 @@
                 </div>
 
                 {{-- Droits d'accès --}}
-                <div class="form-group" style="margin-bottom:1rem">
+                <div class="form-group mb-2">
                     <label style="font-weight:600;margin-bottom:.4rem;display:block">Droits d'accès spécifiques</label>
                     <div style="border:1px solid #e5e7eb;border-radius:.5rem;padding:.5rem;max-height:180px;overflow-y:auto;display:flex;flex-direction:column;gap:.2rem">
                         <template x-for="r in accessRights" :key="r.id">
@@ -200,42 +180,30 @@
 
 {{-- Modal créer utilisateur --}}
 <x-ui.modal id="modal-user" title="Nouvel utilisateur">
-    <form method="POST" action="{{ route('users.store') }}">
+    <form method="POST" action="{{ route('users.store') }}" data-confirm="Voulez-vous créer cet utilisateur ?">
         @csrf
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:.75rem">
-            <div class="form-group">
-                <label>Prénom *</label>
-                <input type="text" name="first_name" class="form-control" required>
-            </div>
-            <div class="form-group">
-                <label>Nom *</label>
-                <input type="text" name="last_name" class="form-control" required>
-            </div>
+        <div class="form-row form-row--2" style="margin-bottom:.75rem">
+            <x-ui.input label="Prénom" name="first_name" required />
+            <x-ui.input label="Nom" name="last_name" required />
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:.75rem">
-            <div class="form-group">
-                <label>Email *</label>
-                <input type="email" name="email" class="form-control" required>
-            </div>
-            <div class="form-group">
-                <label>Téléphone</label>
-                <input type="text" name="phone" class="form-control">
-            </div>
+        <div class="form-row form-row--2" style="margin-bottom:.75rem">
+            <x-ui.input label="Email" name="email" type="email" required />
+            <x-ui.input label="Téléphone" name="phone" />
         </div>
-        <div class="form-group" style="margin-bottom:.75rem">
-            <label>Profil *</label>
-            <select name="profil_id" class="form-control" required>
+        <x-ui.select label="Profil" name="profil_id" required wrapper-style="margin-bottom:.75rem">
                 <option value="">-- Choisir --</option>
                 @foreach($profils as $p)
                 <option value="{{ $p->id }}">{{ $p->name }}</option>
                 @endforeach
-            </select>
-        </div>
+        </x-ui.select>
 
-        {{-- Magasins --}}
+        {{-- Magasins (obligatoire) --}}
         <div class="form-group" style="margin-bottom:.75rem">
-            <label style="font-weight:600;display:block;margin-bottom:.4rem">Magasins accessibles</label>
-            <div style="border:1px solid #e5e7eb;border-radius:.5rem;padding:.5rem;max-height:130px;overflow-y:auto;display:flex;flex-wrap:wrap;gap:.35rem">
+            <label style="font-weight:600;display:block;margin-bottom:.4rem">
+                Magasins accessibles <span style="color:#dc2626">*</span>
+                <span style="font-weight:400;font-size:.75rem;color:#6b7280;margin-left:.35rem">— au moins un requis</span>
+            </label>
+            <div style="border:1.5px solid #e5e7eb;border-radius:.5rem;padding:.5rem;max-height:130px;overflow-y:auto;display:flex;flex-wrap:wrap;gap:.35rem">
                 @foreach($magasins as $m)
                 <label style="display:inline-flex;align-items:center;gap:.35rem;padding:.3rem .6rem;border-radius:.375rem;cursor:pointer;font-size:.82rem;border:1px solid #e5e7eb;background:#f9fafb;color:#555">
                     <input type="checkbox" name="magasin_ids[]" value="{{ $m->id }}" style="width:14px;height:14px;accent-color:#7B3FA0">
@@ -243,10 +211,13 @@
                 </label>
                 @endforeach
             </div>
+            @error('magasin_ids')
+            <p style="margin:.3rem 0 0;font-size:.8rem;color:#dc2626">{{ $message }}</p>
+            @enderror
         </div>
 
         {{-- Droits d'accès --}}
-        <div class="form-group" style="margin-bottom:1rem">
+        <div class="form-group mb-2">
             <label style="font-weight:600;display:block;margin-bottom:.4rem">Droits d'accès</label>
             <div style="border:1px solid #e5e7eb;border-radius:.5rem;padding:.5rem;max-height:180px;overflow-y:auto;display:flex;flex-direction:column;gap:.2rem">
                 @foreach($accessRights as $r)

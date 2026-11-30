@@ -1,6 +1,6 @@
 <x-layout.app title="Transferts inter-magasins">
 
-<div x-data="transfertsSearch()" x-init="init()">
+<div x-data="transfertsSearch()">
 
     <div class="page-header">
         <div class="page-header__title">
@@ -13,45 +13,42 @@
     </div>
 
     {{-- Filtre statut --}}
-    <div style="display:flex;gap:.75rem;margin-bottom:1.5rem">
-        <select class="form-control" style="max-width:200px"
-                x-model="filters.statut" @change="filtrer()">
+    <div class="filter-bar">
+        <x-ui.select wrapper-class="filter-bar__select" x-model="filters.statut" @change="filtrer()" aria-label="Statut">
             <option value="">Tous les statuts</option>
             <option value="en_attente">En attente</option>
             <option value="confirmé">Confirmés</option>
             <option value="annulé">Annulés</option>
-        </select>
+        </x-ui.select>
     </div>
 
-    <div class="table-wrapper">
+    <div class="table-wrapper" :class="{ 'is-fetching': loading }">
         <table class="table">
             <thead>
                 <tr>
                     <th>N°</th>
-                    <th>Article</th>
+                    <th>Articles</th>
                     <th>Source</th>
                     <th>Destination</th>
-                    <th>Qté</th>
+                    <th class="cell-num">Qté totale</th>
                     <th>Statut</th>
                     <th>Initié par</th>
                     <th>Date</th>
-                    <th>Actions</th>
+                    <th class="cell-num">Actions</th>
                 </tr>
             </thead>
             <tbody>
                 <template x-for="t in items" :key="t.id">
                     <tr>
                         <td><code style="font-size:.75rem" x-text="t.numero"></code></td>
-                        <td>
-                            <div style="font-weight:500" x-text="t.article"></div>
-                            <div style="font-size:.75rem;color:#888" x-text="t.code"></div>
+                        <td :title="t.articles">
+                            <span style="font-weight:500" x-text="t.article"></span>
+                            <span class="badge badge--sm badge--primary" x-show="t.nb_articles > 1"
+                                  x-text="'+' + (t.nb_articles - 1) + (t.nb_articles > 2 ? ' autres' : ' autre')"></span>
                         </td>
                         <td x-text="t.source"></td>
                         <td x-text="t.destination"></td>
-                        <td>
-                            <strong x-text="t.quantite"></strong>
-                            <span style="color:#888;font-size:.82rem" x-text="' ' + t.unite"></span>
-                        </td>
+                        <td class="cell-num"><strong x-text="t.quantite"></strong></td>
                         <td>
                             <span :class="{
                                 'badge badge--warning': t.statut === 'en_attente',
@@ -61,15 +58,15 @@
                         </td>
                         <td style="font-size:.82rem" x-text="t.user"></td>
                         <td style="font-size:.82rem" x-text="t.date"></td>
-                        <td>
-                            <a :href="'/transferts/' + t.id" class="btn btn--outline btn--sm">
+                        <td class="cell-actions">
+                            <a :href="'/transferts/' + t.id" class="btn btn--outline btn--sm" title="Voir le détail">
                                 <i class="fas fa-eye"></i>
                             </a>
                         </td>
                     </tr>
                 </template>
                 <tr x-show="loading">
-                    <td colspan="9" class="text-center" style="padding:2rem">
+                    <td colspan="9" class="text-center p-6">
                         <i class="fas fa-spinner fa-spin"></i> Chargement...
                     </td>
                 </tr>
@@ -84,22 +81,7 @@
     </div>
 
     {{-- Pagination --}}
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1rem" x-show="total > 0">
-        <span style="font-size:.875rem;color:#888"
-              x-text="'Affichage de ' + ((currentPage-1)*perPage+1) + ' à ' + Math.min(currentPage*perPage,total) + ' sur ' + total + ' transferts'">
-        </span>
-        <div style="display:flex;align-items:center;gap:.5rem">
-            <button @click="changePage(currentPage-1)" :disabled="currentPage<=1" class="btn btn--outline btn--sm">
-                <i class="fas fa-chevron-left"></i> Précédent
-            </button>
-            <span style="font-size:.875rem;padding:0 .5rem">
-                Page <span x-text="currentPage"></span> / <span x-text="lastPage"></span>
-            </span>
-            <button @click="changePage(currentPage+1)" :disabled="currentPage>=lastPage" class="btn btn--outline btn--sm">
-                Suivant <i class="fas fa-chevron-right"></i>
-            </button>
-        </div>
-    </div>
+    <x-ui.pagination label="transferts" />
 
 </div>
 

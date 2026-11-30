@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Repositories\VenteRepository;
 use App\Repositories\ArticleRepository;
 use App\Services\StockService;
+use App\Models\Article;
 use App\Models\Client;
 use App\Models\Magasin;
 use App\Models\User;
@@ -27,22 +28,29 @@ class DashboardController extends Controller
         // Pour le super_admin, magasinId=null = toutes les données
         $magasinId = $user->isSuperAdmin() ? null : ($magasinIds->first() ?? null);
 
-        // Si plusieurs magasins accessibles, prendre le premier sélectionné ou null (vue globale)
+        // Magasin choisi dans le sélecteur : il doit être accessible à l'utilisateur
+        if ($request->magasin_id) {
+            abort_unless($user->canAccessMagasin((int) $request->magasin_id), 403, "Vous n'avez pas accès à ce magasin.");
+        }
         $filterMagasinId = $request->magasin_id
             ? (int) $request->magasin_id
             : ($user->isSuperAdmin() ? null : $magasinId);
 
         $statsJour   = $this->venteRepository->statsJour($filterMagasinId, $magasinIds->toArray());
         $statsMois   = $this->venteRepository->statsMois($filterMagasinId, $magasinIds->toArray());
-        $alertes     = $this->stockService->getAlertesPourMagasins($magasinIds->toArray());
         $ventesGraph = $this->venteRepository->ventesParJour(7, $filterMagasinId, $magasinIds->toArray());
 
-        // Données globales — uniquement super_admin et admin
-        $nbClients  = $user->isSuperAdmin()
-            ? Client::count()
-            : Client::whereIn('magasin_id', $magasinIds)->count();
+        // Alertes : le magasin choisi, sinon tous les magasins accessibles
+        $alertes = $this->stockService->getAlertesPourMagasins(
+            $filterMagasinId ? [$filterMagasinId] : $magasinIds->toArray()
+        );
 
-        $nbArticles = $this->articleRepository->getAll()->count();
+        // Clients visibles : ceux sans magasin (communs à tous) et ceux des magasins accessibles
+        $nbClients = $user->isSuperAdmin()
+            ? Client::count()
+            : Client::where(fn($q) => $q->whereNull('magasin_id')->orWhereIn('magasin_id', $magasinIds))->count();
+
+        $nbArticles = Article::count();
 
         // Magasins de l'utilisateur pour le sélecteur
         $mesmagasins = $user->isSuperAdmin()
@@ -69,6 +77,10 @@ class DashboardController extends Controller
         $filterMagasinId = $request->magasin_id
             ? (int) $request->magasin_id
             : null;
+
+        if ($filterMagasinId) {
+            abort_unless($user->canAccessMagasin($filterMagasinId), 403, "Vous n'avez pas accès à ce magasin.");
+        }
 
         return response()->json([
             'stats_jour'   => $this->venteRepository->statsJour($filterMagasinId, $magasinIds),

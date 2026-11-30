@@ -141,7 +141,6 @@ class ArticleController extends Controller
                 'couleur'=>'required',
                 'code'=>'required',
                 'type_stock'=>'required',
-                'categorie_id'=>'required',
             ]);
             
             // Stock dans une instance du model article
@@ -216,7 +215,6 @@ class ArticleController extends Controller
                 'couleur'=>'required',
                 'code'=>'required',
                 'type_stock'=>'required',
-                'categorie_id'=>'required',
             ]);
             
             $article = $this->articleRepository->getById($id_art);
@@ -280,13 +278,13 @@ class ArticleController extends Controller
                 'code'             => $a->code,
                 'categorie'        => $a->categories->name ?? '—',
                 'categorie_id'     => $a->categorie_id,
-                'couleur'          => $a->couleur,
                 'unite'            => $a->unite,
                 'prix_vente_detail'=> (float) $a->prix_vente_detail,
                 'prix_vente_gros'  => (float) $a->prix_vente_gros,
                 'prix_achat'       => (float) $a->prix_achat,
                 'type_stock'       => $a->type_stock,
                 'qte_alert'        => $a->qte_alert,
+                'delete_blocker'   => $a->deleteBlocker(),
             ]),
             'meta' => [
                 'current_page' => $articles->currentPage(),
@@ -299,9 +297,10 @@ class ArticleController extends Controller
 
     public function webCreate()
     {
-        $categories = $this->categorieRepository->getAll();
-        $unites     = Unite::orderBy('nom')->get();
-        return view('articles.create', compact('categories', 'unites'));
+        $unites         = Unite::orderBy('nom')->get();
+        $typesStock     = \App\Models\TypeStock::orderBy('nom')->get();
+        $categories     = \App\Models\Categorie::orderBy('entitled')->get(['id', 'entitled']);
+        return view('articles.create', compact('unites', 'typesStock', 'categories'));
     }
 
     public function webStore(Request $request)
@@ -310,8 +309,11 @@ class ArticleController extends Controller
             'entitled'         => 'required|string',
             'code'             => 'required|string',
             'categorie_id'     => 'required|exists:categories,id',
-            'sous_categorie_id'=> 'nullable|exists:sous_categories,id',
-            'type_stock'       => 'required',
+            'type_stock'       => 'required|exists:type_stocks,nom',
+            'qte_alert'        => 'required|integer|min:0',
+            'prix_achat'       => 'required|numeric|min:1',
+            'prix_vente_detail'=> 'required|numeric|min:1',
+            'prix_vente_gros'  => 'required|numeric|min:1',
         ]);
 
         $data = $request->all();
@@ -325,18 +327,24 @@ class ArticleController extends Controller
 
     public function webEdit(int $id)
     {
-        $article    = $this->articleRepository->getById($id);
-        $categories = $this->categorieRepository->getAll();
-        $unites     = Unite::orderBy('nom')->get();
-        return view('articles.edit', compact('article', 'categories', 'unites'));
+        $article       = $this->articleRepository->getById($id);
+        $unites        = Unite::orderBy('nom')->get();
+        $typesStock    = \App\Models\TypeStock::orderBy('nom')->get();
+        $categories    = \App\Models\Categorie::orderBy('entitled')->get(['id', 'entitled']);
+        return view('articles.edit', compact('article', 'unites', 'typesStock', 'categories'));
     }
 
     public function webUpdate(Request $request, int $id)
     {
         $request->validate([
-            'entitled'    => 'required|string',
-            'code'        => 'required|string',
-            'categorie_id'=> 'required|exists:categories,id',
+            'entitled'         => 'required|string',
+            'code'             => 'required|string',
+            'categorie_id'     => 'required|exists:categories,id',
+            'type_stock'       => 'required|exists:type_stocks,nom',
+            'qte_alert'        => 'required|integer|min:0',
+            'prix_achat'       => 'required|numeric|min:1',
+            'prix_vente_detail'=> 'required|numeric|min:1',
+            'prix_vente_gros'  => 'required|numeric|min:1',
         ]);
 
         $data = $request->all();
@@ -348,9 +356,23 @@ class ArticleController extends Controller
         return redirect()->route('articles.index')->with('success', 'Article mis à jour.');
     }
 
-    public function webDestroy(int $id)
+    public function webDestroy(Request $request, int $id)
     {
+        $article = $this->articleRepository->getById($id);
+
+        if ($blocker = $article?->deleteBlocker()) {
+            $message = 'Suppression impossible : ' . lcfirst($blocker);
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $blocker, 'detail' => $message], 422);
+            }
+            return redirect()->route('articles.index')->with('error', $message);
+        }
+
         $this->articleRepository->destroy($id);
+
+        if ($request->expectsJson()) {
+            return response()->json(['message' => 'Article supprimé.']);
+        }
         return redirect()->route('articles.index')->with('success', 'Article supprimé.');
     }
 
@@ -373,7 +395,7 @@ class ArticleController extends Controller
 
             if ($article) {
 
-                if (count($article->magasins) < 1) { // Attaché à aucun magasin, on peut supprimer
+                if (!$article->deleteBlocker()) { // ni en stock ni vendu : on peut supprimer
                     $this->articleRepository->destroy($id_art);
                     return response()->json([
                         "success" => true,

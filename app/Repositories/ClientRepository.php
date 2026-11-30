@@ -14,31 +14,51 @@ class ClientRepository extends ResourceRepository
     /**
      * Liste paginée, filtrée par magasins accessibles à l'utilisateur.
      */
-    public function pagination(string $search = null, int $perPage = 15, array $magasinIds = [])
+    /**
+     * Restreint aux clients visibles : ceux sans magasin (communs à tous) et ceux des magasins accessibles.
+     * $magasinIds = null : aucune restriction (super admin) ; tableau vide : seulement les clients communs.
+     */
+    protected function visiblesPour($query, ?array $magasinIds)
     {
-        return Client::when($search, fn($q) => $q->where('nom', 'like', "%$search%")
-                ->orWhere('prenom', 'like', "%$search%")
-                ->orWhere('telephone', 'like', "%$search%"))
-            ->when(!empty($magasinIds), fn($q) => $q->whereIn('magasin_id', $magasinIds))
-            ->latest()
-            ->paginate($perPage);
+        return $query->when($magasinIds !== null, fn($q) => $q->where(
+            fn($w) => $w->whereNull('magasin_id')->orWhereIn('magasin_id', $magasinIds)
+        ));
     }
 
-    public function getAll(array $magasinIds = [])
+    /**
+     * Tous les clients (listes de sélection). $magasinIds = null : aucune restriction ;
+     * sinon les clients communs (sans magasin) et ceux des magasins accessibles.
+     */
+    public function getAll(?array $magasinIds = null)
     {
-        return Client::when(!empty($magasinIds), fn($q) => $q->whereIn('magasin_id', $magasinIds))
+        return $this->visiblesPour(Client::query(), $magasinIds)
             ->orderBy('nom')
             ->get();
     }
 
-    public function search(string $term, array $magasinIds = [])
+    public function pagination(string $search = null, int $perPage = 15, ?array $magasinIds = null)
     {
-        return Client::where(function ($q) use ($term) {
-                $q->where('nom', 'like', "%$term%")
-                  ->orWhere('prenom', 'like', "%$term%")
-                  ->orWhere('telephone', 'like', "%$term%");
-            })
-            ->when(!empty($magasinIds), fn($q) => $q->whereIn('magasin_id', $magasinIds))
+        $query = Client::withCount('ventes')
+            // la recherche est groupée : sans cela, « OR » contournait le filtre de magasin
+            ->when($search, fn($q) => $q->where(function ($q) use ($search) {
+                $q->where('nom', 'like', "%$search%")
+                  ->orWhere('prenom', 'like', "%$search%")
+                  ->orWhere('telephone', 'like', "%$search%")
+                  ->orWhere('email', 'like', "%$search%");
+            }));
+
+        return $this->visiblesPour($query, $magasinIds)->latest()->paginate($perPage);
+    }
+
+    public function search(string $term, ?array $magasinIds = null)
+    {
+        $query = Client::where(function ($q) use ($term) {
+            $q->where('nom', 'like', "%$term%")
+              ->orWhere('prenom', 'like', "%$term%")
+              ->orWhere('telephone', 'like', "%$term%");
+        });
+
+        return $this->visiblesPour($query, $magasinIds)
             ->limit(10)
             ->get(['id', 'nom', 'prenom', 'telephone', 'type_client']);
     }

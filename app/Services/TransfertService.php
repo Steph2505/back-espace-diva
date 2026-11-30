@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Article;
 use App\Models\TransfertStock;
 use App\Models\Stock;
 use App\Models\MouvementStock;
@@ -23,52 +24,93 @@ class TransfertService
     }
 
     /**
-     * Initie un transfert : vérifie le stock source et le décrémente.
-     * Le transfert reste en statut "en_attente" jusqu'à confirmation.
+     * Normalise les lignes reçues : [article_id => quantité], les doublons sont additionnés.
+     * Accepte aussi l'ancien format à un seul article (article_id + quantite).
+     */
+    protected function normaliserLignes(array $data): array
+    {
+        $lignes = $data['lignes'] ?? [];
+
+        if (!$lignes && isset($data['article_id'])) {
+            $lignes = [['article_id' => $data['article_id'], 'quantite' => $data['quantite'] ?? 0]];
+        }
+
+        $resultat = [];
+        foreach ($lignes as $ligne) {
+            $articleId = (int) ($ligne['article_id'] ?? 0);
+            $quantite  = (int) ($ligne['quantite'] ?? 0);
+            if ($articleId > 0 && $quantite > 0) {
+                $resultat[$articleId] = ($resultat[$articleId] ?? 0) + $quantite;
+            }
+        }
+
+        if (!$resultat) {
+            throw ValidationException::withMessages([
+                'lignes' => 'Ajoutez au moins un article à transférer.',
+            ]);
+        }
+
+        return $resultat;
+    }
+
+    /**
+     * Initie un transfert (un ou plusieurs articles) : vérifie le stock source de CHAQUE article
+     * puis le décrémente. Le transfert reste « en_attente » jusqu'à confirmation de réception.
+     * Tout est refusé si un seul article manque de stock.
      */
     public function initier(array $data, int $userId): TransfertStock
     {
-        return DB::transaction(function () use ($data, $userId) {
-            $articleId   = $data['article_id'];
-            $sourceId    = $data['magasin_source_id'];
-            $destId      = $data['magasin_destination_id'];
-            $quantite    = (int) $data['quantite'];
+        $lignes   = $this->normaliserLignes($data);
+        $sourceId = (int) $data['magasin_source_id'];
+        $destId   = (int) $data['magasin_destination_id'];
 
-            if ($sourceId === $destId) {
-                throw ValidationException::withMessages([
-                    'magasin_destination_id' => 'Le magasin source et destination doivent être différents.',
-                ]);
+        if ($sourceId === $destId) {
+            throw ValidationException::withMessages([
+                'magasin_destination_id' => 'Le magasin source et destination doivent être différents.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($data, $userId, $lignes, $sourceId, $destId) {
+            // Vérification de toutes les lignes avant toute écriture
+            $erreurs = [];
+            $noms    = Article::whereIn('id', array_keys($lignes))->pluck('entitled', 'id');
+
+            foreach ($lignes as $articleId => $quantite) {
+                if (!$this->stockService->stockSuffisant($articleId, $sourceId, $quantite)) {
+                    $dispo = (int) Stock::where('article_id', $articleId)->where('magasin_id', $sourceId)->value('qty_stock');
+                    $erreurs[] = "Stock insuffisant pour « " . ($noms[$articleId] ?? "article #$articleId") . " » : {$quantite} demandé(s), {$dispo} disponible(s).";
+                }
             }
 
-            if (!$this->stockService->stockSuffisant($articleId, $sourceId, $quantite)) {
-                throw ValidationException::withMessages([
-                    'quantite' => 'Stock insuffisant dans le magasin source.',
-                ]);
+            if ($erreurs) {
+                throw ValidationException::withMessages(['lignes' => $erreurs]);
             }
 
             $transfert = TransfertStock::create([
                 'numero'                 => $this->genererNumero(),
-                'article_id'             => $articleId,
                 'magasin_source_id'      => $sourceId,
                 'magasin_destination_id' => $destId,
-                'quantite'               => $quantite,
                 'statut'                 => TransfertStock::STATUT_EN_ATTENTE,
                 'user_id'                => $userId,
                 'notes'                  => $data['notes'] ?? null,
             ]);
 
-            // Sortie du stock source
-            $this->stockService->decrementer(
-                $articleId, $sourceId, $quantite, $userId,
-                'transfert', $transfert->id
-            );
+            foreach ($lignes as $articleId => $quantite) {
+                $transfert->lignes()->create(['article_id' => $articleId, 'quantite' => $quantite]);
 
-            return $transfert->load(['article', 'magasinSource', 'magasinDestination', 'user']);
+                // Sortie du stock source
+                $this->stockService->decrementer(
+                    $articleId, $sourceId, $quantite, $userId,
+                    'transfert', $transfert->id
+                );
+            }
+
+            return $transfert->load(['lignes.article', 'magasinSource', 'magasinDestination', 'user']);
         });
     }
 
     /**
-     * Confirme la réception dans le magasin destination.
+     * Confirme la réception dans le magasin destination (toutes les lignes).
      */
     public function confirmer(TransfertStock $transfert, int $userId): TransfertStock
     {
@@ -79,15 +121,17 @@ class TransfertService
         }
 
         return DB::transaction(function () use ($transfert, $userId) {
-            // Entrée dans le magasin destination
-            $this->stockService->incrementer(
-                $transfert->article_id,
-                $transfert->magasin_destination_id,
-                $transfert->quantite,
-                $userId,
-                'transfert',
-                $transfert->id
-            );
+            foreach ($transfert->lignes as $ligne) {
+                // Entrée dans le magasin destination
+                $this->stockService->incrementer(
+                    $ligne->article_id,
+                    $transfert->magasin_destination_id,
+                    $ligne->quantite,
+                    $userId,
+                    'transfert',
+                    $transfert->id
+                );
+            }
 
             $transfert->update([
                 'statut'       => TransfertStock::STATUT_CONFIRME,
@@ -100,7 +144,7 @@ class TransfertService
     }
 
     /**
-     * Annule le transfert et restitue le stock source.
+     * Annule le transfert et restitue le stock source (toutes les lignes).
      */
     public function annuler(TransfertStock $transfert, int $userId): TransfertStock
     {
@@ -111,15 +155,17 @@ class TransfertService
         }
 
         return DB::transaction(function () use ($transfert, $userId) {
-            // Retour du stock dans la source
-            $this->stockService->incrementer(
-                $transfert->article_id,
-                $transfert->magasin_source_id,
-                $transfert->quantite,
-                $userId,
-                'retour_transfert',
-                $transfert->id
-            );
+            foreach ($transfert->lignes as $ligne) {
+                // Retour du stock dans la source
+                $this->stockService->incrementer(
+                    $ligne->article_id,
+                    $transfert->magasin_source_id,
+                    $ligne->quantite,
+                    $userId,
+                    'retour_transfert',
+                    $transfert->id
+                );
+            }
 
             $transfert->update(['statut' => TransfertStock::STATUT_ANNULE]);
 

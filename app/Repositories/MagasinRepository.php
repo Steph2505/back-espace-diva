@@ -60,23 +60,24 @@ class MagasinRepository extends ResourceRepository
 
         $user = Auth::user();
 
-        $magasin = $this->model->with('users','managers');
+        $magasin = $this->model->with('users','managers')->withCount(\App\Models\Magasin::ACTIVITY_COUNTS);
 
         if(isset($magasin)){
 
             if($search){
                 $magasin = $magasin->where(function ($query) use ($search){
-                    $query->where('entitled','LIKE', "%$search%");
+                    $query->where('entitled','LIKE', "%$search%")
+                          ->orWhere('localisation','LIKE', "%$search%");
                 });
             }
             
-            if(isset($user->magasins) && $user->profils->code !== 'super_admin'){
-                $magasin = $magasin->whereIn( 'id', json_decode($user->magasins) )->paginate($limit);
-            }else{
-                $magasin = $magasin->paginate($limit);
+            // Un utilisateur qui n'est pas super admin ne voit que ses magasins
+            // (ses magasins sont dans la table de liaison user_magasin, plus dans une colonne JSON)
+            if ($user && !$user->isSuperAdmin()) {
+                $magasin = $magasin->whereIn('id', $user->getMagasinsIds());
             }
 
-            return $magasin;
+            return $magasin->paginate($limit);
         }
 
         return null;

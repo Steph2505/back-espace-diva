@@ -1,0 +1,50 @@
+// =============================================================================
+// DIALOGUE DE CONFIRMATION (components/ui/confirm-dialog.blade.php)
+// Couleur : confirm--primary | --success | --danger | --warning | --info
+// =============================================================================
+@use '../abstracts' as *;
+
+.confirm-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: z('toast');          // au-dessus des modales (z-index modal)
+    @include flex-center;
+    padding: 1rem;
+    background: rgba($dark, 0.55);
+}
+
+.confirm {
+    width: 100%;
+    max-width: 24rem;
+    padding: 1.75rem 1.5rem 1.25rem;
+    text-align: center;
+    background: $white;
+    border-radius: $radius-lg;
+    box-shadow: $shadow-lg;
+    animation: modal-in 0.2s ease;
+
+    &__icon {
+        @include flex-center;
+        width: 3.25rem;
+        height: 3.25rem;
+        margin: 0 auto 1rem;
+        border-radius: 50%;
+        font-size: 1.35rem;
+        background: rgba($primary, 0.12);
+        color: $primary;
+    }
+
+    &__title   { font-size: $fs-md; font-weight: $fw-bold; color: $text; margin-bottom: 0.4rem; }
+    &__message { font-size: $fs-base; color: $text-label; margin-bottom: 1.5rem; }
+
+    &__actions {
+        display: flex;
+        justify-content: center;
+        gap: 0.75rem;
+        .btn { min-width: 6.5rem; }
+    }
+
+    @each $name, $_ in $palette {
+        &--#{$name} &__icon { background: rgba(color($name), 0.12); color: color($name); }
+    }
+}

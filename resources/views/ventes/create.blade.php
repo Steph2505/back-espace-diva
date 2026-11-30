@@ -9,174 +9,155 @@
         </x-ui.button>
     </div>
 
-    <div x-data="caisse" x-init='initData(@json($magasins), @json($clients))' class="caisse" x-effect="
-        if (magasinsData.length === 1 && !magasinId) {
-            selectMagasin(magasinsData[0]);
-        }
-    ">
+    @php
+        $magasinsJs = $magasins->map(fn ($m) => ['id' => $m->id, 'entitled' => $m->entitled])->values();
+        $clientsJs  = $clients->map(fn ($c) => ['id' => $c->id, 'nom' => $c->nom, 'prenom' => $c->prenom, 'type_client' => $c->type_client])->values();
+    @endphp
 
-        {{-- Colonne gauche : recherche + lignes --}}
-        <div class="caisse__left">
+    <div x-data="caisse({ magasins: @js($magasinsJs), clients: @js($clientsJs) })">
+        <div class="row">
 
-            {{-- Magasin + Client --}}
-            <div class="card" style="padding:1rem;position:relative;">
-                <div class="form-row form-row--2">
-                    <div class="form-group" style="margin-bottom:0;position:relative;">
-                        <label>Magasin</label>
-                        <template x-if="magasinsData.length === 1">
-                            <div style="padding:.5rem .75rem;background:#f9f5ff;border:1px solid #d8b4fe;border-radius:.375rem;font-weight:600;color:#7B3FA0">
-                                <i class="fas fa-store"></i>
-                                <span x-text="magasinsData[0].entitled"></span>
+            {{-- ── Colonne gauche : informations, ajout d'article, notes ── --}}
+            <div class="col-6">
+
+                <div class="card">
+                    <h5 class="card__title mb-2">Informations générales</h5>
+                    <div class="form-row form-row--2">
+                        @if($magasins->count() === 1)
+                            {{-- Un seul magasin : affiché, sans choix à faire --}}
+                            <div class="form-group">
+                                <label>Magasin</label>
+                                <div class="pill-info"><i class="fas fa-store"></i> {{ $magasins->first()->entitled }}</div>
                             </div>
-                        </template>
-                        <template x-if="magasinsData.length > 1">
-                            <div>
-                                <input type="text" class="form-control" x-model="magasinSearch"
-                                       @input.debounce.200ms="filterMagasins()"
-                                       placeholder="Rechercher un magasin..."
-                                       autocomplete="off">
-                                <div class="autocomplete-list" x-show="magasinResults.length > 0">
-                                    <template x-for="mag in magasinResults" :key="mag.id">
-                                        <div class="autocomplete-item" @click="selectMagasin(mag)">
-                                            <span x-text="mag.entitled"></span>
-                                        </div>
-                                    </template>
-                                </div>
-                            </div>
-                        </template>
-                        <input type="hidden" x-model="magasinId">
+                        @else
+                            <x-ui.select label="Magasin" required x-model="magasinId">
+                                <option value="">-- Choisir --</option>
+                                @foreach($magasins as $m)
+                                    <option value="{{ $m->id }}">{{ $m->entitled }}</option>
+                                @endforeach
+                            </x-ui.select>
+                        @endif
+
+                        <x-ui.select label="Client (facultatif)" x-model="clientId"
+                                     hint="Un client « gros » bénéficie du prix de gros.">
+                            <option value="">-- Aucun client --</option>
+                            @foreach($clients as $c)
+                                <option value="{{ $c->id }}">{{ trim($c->nom . ' ' . $c->prenom) }}{{ $c->type_client === 'gros' ? ' (gros)' : '' }}</option>
+                            @endforeach
+                        </x-ui.select>
                     </div>
-                    <div class="form-group" style="margin-bottom:0;position:relative;">
-                        <label>Client (facultatif)</label>
-                        <input type="text" class="form-control" x-model="clientSearch"
-                               @input.debounce.200ms="filterClients()"
-                               placeholder="Rechercher un client..."
-                               autocomplete="off">
-                        <input type="hidden" x-model="clientId">
-                        <div class="autocomplete-list" x-show="clientResults.length > 0">
-                            <template x-for="client in clientResults" :key="client.id">
-                                <div class="autocomplete-item" @click="selectClient(client)">
-                                    <span x-text="client.nom + ' ' + client.prenom"></span>
-                                </div>
+                </div>
+
+                <div class="card">
+                    <h5 class="card__title mb-2">Ajouter un article</h5>
+
+                    {{-- Article, quantité et prix unitaire sur une seule ligne --}}
+                    <div class="form-row form-row--article">
+                        <x-ui.select label="Article" x-model="articleSelect" x-bind:disabled="!magasinId || chargement">
+                            <option value="" x-text="placeholderArticle"></option>
+                            <template x-for="s in articlesDispo" :key="s.article_id">
+                                <option :value="s.article_id" x-text="`${s.article?.entitled} — Stock : ${s.qty_stock}`"></option>
                             </template>
+                        </x-ui.select>
+                        <x-ui.input label="Quantité" type="number" min="1" step="1" x-model.number="articleQte"
+                                    x-bind:max="stockDispo || null" x-bind:disabled="!articleChoisi" />
+                        <x-ui.input label="Prix (FCFA)" type="number" min="1" step="1" x-model.number="articlePrix"
+                                    placeholder="1 minimum" x-bind:disabled="!articleChoisi" />
+                    </div>
+                    <p class="form-hint" style="margin-top:-.5rem" x-show="articleChoisi" x-cloak>
+                        Stock disponible : <strong x-text="stockDispo"></strong> <span x-text="articleChoisi?.article?.unite"></span>
+                        <template x-if="estGros"><span> · tarif de gros appliqué</span></template>
+                    </p>
+                    <button type="button" class="btn btn--primary btn--block" @click="ajouterArticle()" :disabled="!articleChoisi">
+                        <i class="fas fa-plus"></i> Ajouter à la vente
+                    </button>
+                    <p class="form-error" x-show="ajoutErreur" x-text="ajoutErreur" x-cloak></p>
+                </div>
+
+                <div class="card">
+                    <h5 class="card__title mb-2">Notes</h5>
+                    <x-ui.textarea x-model="notes" rows="2" placeholder="Notes facultatives..." wrapper-style="margin-bottom:0" />
+                </div>
+            </div>
+
+            {{-- ── Colonne droite : lignes, total et validation ── --}}
+            <div class="col-6">
+                <div class="card">
+                    <h5 class="card__title mb-2">Articles de la vente</h5>
+
+                    <div x-show="lignes.length === 0" class="table-empty p-6">
+                        <i class="fas fa-shopping-basket"></i>
+                        <p x-text="magasinId ? 'Aucun article ajouté.' : 'Choisissez d\'abord le magasin.'"></p>
+                    </div>
+
+                    <table class="table table--sm table--edit" x-show="lignes.length > 0" x-cloak>
+                        <thead>
+                            <tr><th>Article</th><th class="cell-num">Qté</th><th class="cell-num">Prix unit.</th><th class="cell-num">Total</th><th></th></tr>
+                        </thead>
+                        <tbody>
+                            <template x-for="(l, i) in lignes" :key="l.article_id">
+                                <tr>
+                                    <td>
+                                        <strong x-text="l.nom"></strong>
+                                        <div class="fs-xs text-muted" style="white-space:nowrap">
+                                            <span x-text="l.code"></span><span x-text="' · stock ' + l.stock"></span>
+                                        </div>
+                                    </td>
+                                    <td class="cell-num">
+                                        <input type="number" class="form-control form-control--sm cell-input" min="1" step="1" :max="l.stock"
+                                               x-model.number="l.quantite" :class="{ 'is-invalid': quantiteInvalide(l) }" aria-label="Quantité">
+                                    </td>
+                                    <td class="cell-num">
+                                        <input type="number" class="form-control form-control--sm cell-input cell-input--prix" min="1" step="1"
+                                               x-model.number="l.prix_unitaire" @input="l.prixModifie = true"
+                                               :class="{ 'is-invalid': prixInvalide(l) }" aria-label="Prix unitaire">
+                                    </td>
+                                    <td class="cell-num fw-600" x-text="formatMontant((Number(l.quantite) || 0) * (Number(l.prix_unitaire) || 0)) + ' FCFA'"></td>
+                                    <td class="cell-actions">
+                                        <button type="button" class="btn btn--ghost btn--sm" title="Retirer cet article" @click="retirerLigne(i)">
+                                            <i class="fas fa-times text-danger"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                    <p class="form-error" x-show="lignesInvalides" x-cloak style="margin-top:.5rem">
+                        Corrigez les lignes en rouge : quantité entière d'au moins 1 et au plus égale au stock, prix d'au moins 1.
+                    </p>
+
+                    {{-- Totaux --}}
+                    <div class="totals">
+                        <div class="totals__row">
+                            <span>Sous-total</span>
+                            <span x-text="formatMontant(sousTotal) + ' FCFA'"></span>
                         </div>
-                    </div>
-                </div>
-            </div>
-
-            {{-- Recherche article --}}
-            <div class="card" style="padding:1rem">
-                <label style="font-size:.82rem;font-weight:600;color:#555;margin-bottom:.35rem;display:block">
-                    Ajouter un article
-                </label>
-                <div class="autocomplete-wrapper">
-                    <input type="text" class="form-control" x-model="searchQuery"
-                           @input.debounce.300ms="rechercherArticle()"
-                           placeholder="Taper le nom ou le code de l'article..."
-                           :disabled="!magasinId">
-                    <div class="autocomplete-list" x-show="resultats.length > 0">
-                        <template x-for="art in resultats" :key="art.id">
-                            <div class="autocomplete-item" @click="ajouterArticle(art)">
-                                <div>
-                                    <span x-text="art.entitled" style="font-weight:500"></span>
-                                    <span x-text="' — ' + art.code" style="color:#888;font-size:.8rem"></span>
-                                </div>
-                                <div>
-                                    <span x-text="formatMontant(art.prix_vente_detail) + ' FCFA'" class="fw-600"></span>
-                                    <span x-text="'(stock: ' + (art.qty_stock || 0) + ')'" class="text-muted fs-sm"></span>
-                                </div>
-                            </div>
-                        </template>
-                    </div>
-                </div>
-            </div>
-
-            {{-- Tableau des lignes --}}
-            <div class="caisse__lines">
-                <div x-show="lignes.length === 0" class="table-empty">
-                    <i class="fas fa-shopping-basket"></i>
-                    <p>Aucun article ajouté. Recherchez ci-dessus.</p>
-                </div>
-                <table class="table" x-show="lignes.length > 0">
-                    <thead>
-                        <tr>
-                            <th>Article</th>
-                            <th style="width:90px">Qté</th>
-                            <th style="width:130px">Prix unit.</th>
-                            <th style="width:120px">Total</th>
-                            <th style="width:40px"></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <template x-for="(ligne, i) in lignes" :key="i">
-                            <tr>
-                                <td>
-                                    <div x-text="ligne.entitled" style="font-weight:500"></div>
-                                    <div x-text="ligne.code" style="font-size:.75rem;color:#888"></div>
-                                </td>
-                                <td>
-                                    <input type="number" class="form-control form-control--sm"
-                                           x-model.number="ligne.quantite"
-                                           @change="recalculer()"
-                                           min="1" :max="ligne.qty_stock || 9999"
-                                           style="width:70px;padding:.3rem .5rem">
-                                </td>
-                                <td>
-                                    <input type="number" class="form-control form-control--sm"
-                                           x-model.number="ligne.prix_unitaire"
-                                           @change="recalculer()"
-                                           min="0" step="1"
-                                           style="width:110px;padding:.3rem .5rem">
-                                </td>
-                                <td x-text="formatMontant(ligne.quantite * ligne.prix_unitaire) + ' FCFA'" class="fw-600"></td>
-                                <td>
-                                    <button class="btn btn--ghost btn--sm" @click="supprimerLigne(i)">
-                                        <i class="fas fa-times text-danger"></i>
-                                    </button>
-                                </td>
-                            </tr>
-                        </template>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        {{-- Colonne droite : récapitulatif + validation --}}
-        <div class="caisse__right">
-            <div class="caisse__total card">
-                <h5 style="margin-bottom:1rem;font-size:1rem">Récapitulatif</h5>
-
-                <div style="display:flex;justify-content:space-between;margin-bottom:.4rem;font-size:.875rem">
-                    <span>Sous-total</span>
-                    <span x-text="formatMontant(sousTotal) + ' FCFA'"></span>
-                </div>
-
-                <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.75rem">
-                    <label style="font-size:.82rem;margin:0;white-space:nowrap">Remise (%)</label>
-                    <input type="number" x-model.number="remise" @change="recalculer()"
-                           min="0" max="100" step="0.5"
-                           class="form-control" style="width:80px;padding:.3rem .5rem">
-                </div>
-
-                <div style="border-top:2px solid #f0f0f0;padding-top:.75rem;margin-top:.25rem">
-                    <div style="display:flex;justify-content:space-between;font-size:1.1rem;font-weight:700">
-                        <span>TOTAL</span>
-                        <span x-text="formatMontant(total) + ' FCFA'" style="color:#7B3FA0"></span>
+                        <div class="totals__row">
+                            <span>Remise (%)</span>
+                            <input type="number" class="form-control form-control--sm cell-input" min="0" max="100" step="0.5"
+                                   x-model.number="remise" :class="{ 'is-invalid': remiseInvalide }" aria-label="Remise en pourcentage">
+                        </div>
+                        <div class="totals__row" x-show="montantRemise > 0" x-cloak>
+                            <span class="text-muted">Montant de la remise</span>
+                            <span class="text-danger" x-text="'− ' + formatMontant(montantRemise) + ' FCFA'"></span>
+                        </div>
+                        <div class="totals__row totals__row--total">
+                            <span>TOTAL</span>
+                            <span class="text-primary" x-text="formatMontant(total) + ' FCFA'"></span>
+                        </div>
+                        <p class="form-error" x-show="remiseInvalide" x-cloak>La remise doit être comprise entre 0 et 100 %.</p>
                     </div>
                 </div>
 
-                <div style="margin-top:1rem">
-                    <label style="font-size:.82rem;font-weight:600;color:#555;display:block;margin-bottom:.35rem">Notes</label>
-                    <textarea x-model="notes" class="form-control" rows="2" placeholder="Notes optionnelles..."></textarea>
-                </div>
-
-                <button class="btn btn--success btn--block" style="margin-top:1rem"
-                        @click="validerVente()"
-                        :disabled="lignes.length === 0 || !magasinId">
+                <button type="button" class="btn btn--success btn--block"
+                        @click="$confirm({ title: 'Créer la vente', message: messageConfirmation, confirmLabel: 'Créer la vente', color: 'success', icon: 'fas fa-cash-register' }).then(ok => ok && validerVente())"
+                        :disabled="!peutCreer">
                     <i class="fas fa-check"></i> Créer la vente
                 </button>
 
-                <div x-show="erreur" class="alert alert--danger" style="margin-top:.75rem" x-text="erreur"></div>
+                <div x-show="erreur" x-cloak class="alert alert--danger" style="margin-top:.75rem;white-space:pre-line">
+                    <i class="fas fa-exclamation-circle"></i><div x-text="erreur"></div>
+                </div>
             </div>
         </div>
     </div>

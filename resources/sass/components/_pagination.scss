@@ -1,0 +1,69 @@
+// =============================================================================
+// PAGINATION
+//
+// 1) Barre complète (recommandé pour les listes Alpine / AJAX) :
+//    <div class="pagination-bar">
+//        <span class="pagination-bar__info">Affichage de 1 à 10 sur 42</span>
+//        <nav class="pagination">
+//            <button class="page-link" disabled>‹</button>
+//            <button class="page-link is-active">1</button>
+//            <button class="page-link">2</button>
+//            <span class="page-ellipsis">…</span>
+//            <button class="page-link">›</button>
+//        </nav>
+//    </div>
+//
+// 2) Markup Laravel (links() Bootstrap) : <ul class="pagination"><li class="page-item">…
+//
+// 3) Boutons Précédent/Suivant (.btn--outline.btn--sm) : continuent de fonctionner.
+// =============================================================================
+@use '../abstracts' as *;
+
+.pagination-bar {
+    @include flex-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 1rem;
+
+    &__info { font-size: $fs-base; color: $text-muted; }
+    &__size { display: flex; align-items: center; gap: 0.5rem; font-size: $fs-base; color: $text-muted; }
+}
+
+.pagination {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+
+    // Bouton de page (élément <button>/<a> direct ou dans <li class="page-item">)
+    .page-link,
+    .page-item .page-link {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: $control-height-sm;
+        height: $control-height-sm;
+        padding: 0 0.6rem;
+        border: 1px solid $border;
+        border-radius: $radius-sm;
+        background: $white;
+        color: $text;
+        font-size: $fs-sm;
+        font-weight: $fw-medium;
+        cursor: pointer;
+        transition: $transition;
+
+        &:hover:not(:disabled):not(.is-active) { background: rgba($primary, 0.08); border-color: $primary; color: $primary; }
+        &:focus-visible { @include focus-ring; }
+        &:disabled { color: $text-disabled; background: $bg; cursor: not-allowed; }
+        &.is-active { background: $primary; border-color: $primary; color: $white; }
+    }
+
+    .page-item.active .page-link { background: $primary; border-color: $primary; color: $white; }
+    .page-item.disabled .page-link { color: $text-disabled; background: $bg; pointer-events: none; }
+
+    .page-ellipsis { padding: 0 0.25rem; color: $text-muted; }
+}

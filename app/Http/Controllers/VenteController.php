@@ -21,15 +21,35 @@ class VenteController extends Controller
 
     public function index(Request $request)
     {
+        $user       = auth()->user();
+        $magasinIds = $user->isSuperAdmin() ? null : $user->getMagasinsIds()->map(fn($id) => (int) $id)->all();
+        $magasinId  = $request->magasin_id ? (int) $request->magasin_id : null;
+
+        if ($magasinId) {
+            abort_unless($user->canAccessMagasin($magasinId), 403, "Vous n'avez pas accès à ce magasin.");
+        }
+
+        $request->validate([
+            'date_debut' => 'nullable|date',
+            'date_fin'   => 'nullable|date',
+        ]);
+
+        // Période : si les deux dates sont inversées, on les remet dans l'ordre
+        $debut = $request->date_debut;
+        $fin   = $request->date_fin;
+        if ($debut && $fin && $debut > $fin) {
+            [$debut, $fin] = [$fin, $debut];
+        }
+
         $ventes = $this->venteRepository->pagination(
             $request->search,
             $request->statut,
-            $request->magasin_id ?: auth()->user()?->magasin_id,
+            $magasinId,
             $request->per_page ?: 15,
-            [],
+            $magasinIds,
             $request->numero,
-            $request->date_debut,
-            $request->date_fin,
+            $debut,
+            $fin,
             $request->client_id ? (int) $request->client_id : null
         );
 
@@ -41,10 +61,14 @@ class VenteController extends Controller
                         'id' => $vente->id,
                         'numero' => $vente->numero,
                         'date_vente' => $vente->date_vente,
+                        'date' => $vente->date_vente->format('d/m/Y'),   // formatée ici : pas de décalage de fuseau côté navigateur
                         'montant_total' => $vente->montant_total,
                         'statut' => $vente->statut,
                         'is_payee' => $vente->isPayee(),
                         'reste_a_payer' => $vente->getResteAPayer(),
+                        // État du paiement : seulement pour une vente validée (un brouillon ou une vente annulée n'est pas « à payer »)
+                        'paiement' => $vente->statut !== 'validée' ? null
+                            : ($vente->isPayee() ? 'solde' : ((float) $vente->montant_paye > 0 ? 'partiel' : 'impaye')),
                         'client' => $vente->client ? [
                             'nom' => $vente->client->nom,
                             'prenom' => $vente->client->prenom,
@@ -64,30 +88,56 @@ class VenteController extends Controller
             ]);
         }
 
-        // Sinon, retourner la vue normale
-        $magasins = \App\Models\Magasin::orderBy('entitled')->get();
+        // Sinon, retourner la vue normale (seulement les magasins accessibles)
+        $magasins = Magasin::orderBy('entitled')
+            ->when($magasinIds !== null, fn($q) => $q->whereIn('id', $magasinIds))
+            ->get();
         return view('ventes.index', compact('ventes', 'magasins'));
     }
 
     public function create()
     {
-        // Les ventes se font uniquement via la Boutique ED
-        $boutique = Magasin::where('entitled', 'Boutique ED')->first();
-        $magasins = $boutique ? collect([$boutique]) : Magasin::orderBy('entitled')->get();
-        $clients  = $this->clientRepository->getAll();
+        // Vente possible dans tous les magasins auxquels l'utilisateur a accès
+        $user     = auth()->user();
+        $magasins = Magasin::orderBy('entitled')
+            ->when(!$user->isSuperAdmin(), fn($q) => $q->whereIn('id', $user->getMagasinsIds()->map(fn($id) => (int) $id)->all()))
+            ->get();
+        $clients  = $this->clientRepository->getAll($user->isSuperAdmin() ? null : $user->getMagasinsIds()->toArray());
 
-        return view('ventes.create', compact('magasins', 'clients', 'boutique'));
+        return view('ventes.create', compact('magasins', 'clients'));
     }
 
     public function store(Request $request)
     {
         $request->validate([
-            'magasin_id'           => 'required|exists:magasins,id',
-            'lignes'               => 'required|array|min:1',
-            'lignes.*.article_id'  => 'required|exists:articles,id',
-            'lignes.*.quantite'    => 'required|integer|min:1',
-            'lignes.*.prix_unitaire' => 'required|numeric|min:0',
+            'magasin_id'             => 'required|exists:magasins,id',
+            'client_id'              => 'nullable|exists:clients,id',
+            'remise'                 => 'nullable|numeric|min:0|max:100',
+            'notes'                  => 'nullable|string|max:500',
+            'lignes'                 => 'required|array|min:1',
+            'lignes.*.article_id'    => 'required|integer|exists:articles,id|distinct',
+            'lignes.*.quantite'      => 'required|integer|min:1',
+            'lignes.*.prix_unitaire' => 'required|numeric|min:1',
+        ], [
+            'lignes.required'                  => 'Ajoutez au moins un article à la vente.',
+            'lignes.min'                       => 'Ajoutez au moins un article à la vente.',
+            'lignes.*.article_id.distinct'     => "Un article ne peut apparaître qu'une seule fois dans la vente.",
+            'lignes.*.quantite.min'            => 'Chaque quantité doit être d\'au moins 1.',
+            'lignes.*.prix_unitaire.min'       => 'Le prix unitaire minimum est 1.',
+            'remise.max'                       => 'La remise ne peut pas dépasser 100 %.',
         ]);
+
+        abort_unless(auth()->user()->canAccessMagasin((int) $request->magasin_id), 403, "Vous n'avez pas accès à ce magasin.");
+
+        // Un client rattaché à un magasin n'est utilisable que par ceux qui ont accès à ce magasin
+        if ($request->client_id) {
+            $client = \App\Models\Client::find($request->client_id);
+            abort_unless(
+                !$client->magasin_id || auth()->user()->canAccessMagasin($client->magasin_id),
+                403,
+                "Vous n'avez pas accès à ce client."
+            );
+        }
 
         try {
             $vente = $this->venteService->creer($request->all(), auth()->id());
@@ -110,21 +160,31 @@ class VenteController extends Controller
         }
     }
 
+    /** Une vente n'est consultable / modifiable que par ceux qui ont accès à son magasin. */
+    protected function autoriser($vente): void
+    {
+        abort_unless($vente, 404);
+        abort_unless(auth()->user()->canAccessMagasin($vente->magasin_id), 403, "Vous n'avez pas accès à cette vente.");
+    }
+
     public function show(int $id)
     {
         $vente = $this->venteRepository->getById($id);
+        $this->autoriser($vente);
         return view('ventes.show', compact('vente'));
     }
 
     public function print(int $id)
     {
         $vente = $this->venteRepository->getById($id);
+        $this->autoriser($vente);
         return view('ventes.print', compact('vente'));
     }
 
     public function valider(int $id)
     {
         $vente = $this->venteRepository->getById($id);
+        $this->autoriser($vente);
 
         try {
             $this->venteService->valider($vente, auth()->id());
@@ -137,6 +197,7 @@ class VenteController extends Controller
     public function annuler(int $id)
     {
         $vente = $this->venteRepository->getById($id);
+        $this->autoriser($vente);
 
         $this->venteService->annuler($vente, auth()->id());
         return back()->with('success', "Vente {$vente->numero} annulée.");

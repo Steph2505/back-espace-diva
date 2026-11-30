@@ -1,0 +1,38 @@
+// =============================================================================
+// ONGLETS
+//   <div class="tabs">
+//       <button class="tabs__item is-active">Général</button>
+//       <button class="tabs__item">Historique <span class="badge badge--sm badge--primary">3</span></button>
+//   </div>
+// =============================================================================
+@use '../abstracts' as *;
+
+.tabs {
+    display: flex;
+    gap: 0.25rem;
+    margin-bottom: 1.25rem;
+    border-bottom: 2px solid $border-strong;
+    overflow-x: auto;
+    @include scrollbar($size: 3px);
+
+    &__item {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.6rem 1rem;
+        margin-bottom: -2px;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        background: none;
+        color: $text-muted;
+        font-size: $fs-base;
+        font-weight: $fw-medium;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: $transition;
+
+        &:hover { color: $primary; }
+        &.is-active { color: $primary; border-bottom-color: $primary; font-weight: $fw-semibold; }
+        &:focus-visible { outline: 2px solid $primary; outline-offset: -2px; }
+    }
+}

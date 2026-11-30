@@ -12,7 +12,7 @@ class ClientController extends Controller
     public function index(Request $request)
     {
         $user       = auth()->user();
-        $magasinIds = $user->isSuperAdmin() ? [] : $user->getMagasinsIds()->toArray();
+        $magasinIds = $user->isSuperAdmin() ? null : $user->getMagasinsIds()->toArray();
         $clients    = $this->clientRepository->pagination($request->search, 15, $magasinIds);
 
         return view('clients.index', compact('clients'));
@@ -77,19 +77,31 @@ class ClientController extends Controller
         return back()->with('success', 'Client mis à jour.');
     }
 
-    public function destroy(int $id)
+    public function destroy(Request $request, int $id)
     {
         $client = $this->clientRepository->getById($id);
+        abort_unless($client, 404);
         $this->authorizeClientAccess($client);
 
+        if ($blocker = $client->deleteBlocker()) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $blocker], 422);
+            }
+            return redirect()->route('clients.index')->withErrors(['client' => 'Suppression impossible : ' . lcfirst($blocker)]);
+        }
+
         $this->clientRepository->destroy($id);
+
+        if ($request->expectsJson()) {
+            return response()->json(['message' => 'Client supprimé.']);
+        }
         return redirect()->route('clients.index')->with('success', 'Client supprimé.');
     }
 
     public function ajaxSearch(Request $request)
     {
         $user       = auth()->user();
-        $magasinIds = $user->isSuperAdmin() ? [] : $user->getMagasinsIds()->toArray();
+        $magasinIds = $user->isSuperAdmin() ? null : $user->getMagasinsIds()->toArray();
 
         return response()->json(
             $this->clientRepository->search($request->get('search', ''), $magasinIds)
@@ -99,7 +111,7 @@ class ClientController extends Controller
     public function ajaxIndex(Request $request)
     {
         $user       = auth()->user();
-        $magasinIds = $user->isSuperAdmin() ? [] : $user->getMagasinsIds()->toArray();
+        $magasinIds = $user->isSuperAdmin() ? null : $user->getMagasinsIds()->toArray();
 
         $clients = $this->clientRepository->pagination(
             $request->search,
@@ -120,6 +132,7 @@ class ClientController extends Controller
                 'total_achats'   => (float) $c->total_achats,
                 'solde'          => (float) $c->solde,
                 'ristourne'      => round((float) $c->total_achats * (float) $c->taux_ristourne / 100, 2),
+                'delete_blocker' => $c->deleteBlocker(),
             ]),
             'meta' => [
                 'current_page' => $clients->currentPage(),

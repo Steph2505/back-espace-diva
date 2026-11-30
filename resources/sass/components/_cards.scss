@@ -1,6 +1,9 @@
-@use "sass:color";
-@use '../variables' as *;
-@use '../mixins' as *;
+// =============================================================================
+// CARTE
+//   <div class="card"><div class="card__header"><h3 class="card__title">…</h3></div> … </div>
+//   Modificateurs : --flat (sans ombre)  --accent (liseré primaire)  --compact  --flush (sans padding)
+// =============================================================================
+@use '../abstracts' as *;
 
 .card {
     @include card;
@@ -8,20 +11,32 @@
 
     &__header {
         @include flex-between;
+        gap: 0.75rem;
         margin-bottom: 1rem;
         padding-bottom: 0.75rem;
-        border-bottom: 1px solid #f0f0f0;
+        border-bottom: 1px solid $border-light;
     }
 
     &__title {
         font-size: 0.95rem;
-        font-weight: 600;
-        color: $dark;
+        font-weight: $fw-semibold;
+        color: $text;
         margin: 0;
     }
+
+    &__footer {
+        margin-top: 1rem;
+        padding-top: 0.75rem;
+        border-top: 1px solid $border-light;
+    }
+
+    &--flat    { box-shadow: none; border: 1px solid $border-strong; }
+    &--accent  { border-top: 3px solid $primary; }
+    &--compact { padding: 0.85rem; }
+    &--flush   { padding: 0; overflow: hidden; }
 }
 
-// Stat cards (dashboard)
+// ── Carte de statistique (tableau de bord) ───────────────────────────────────
 .stat-card {
     @include card;
     display: flex;
@@ -29,44 +44,105 @@
     gap: 1rem;
     border-left: 4px solid $primary;
 
-    &--success { border-left-color: $success; .stat-card__icon { background: rgba($success, 0.1); color: $success; } }
-    &--warning { border-left-color: $warning; .stat-card__icon { background: rgba($warning, 0.1); color: $warning; } }
-    &--info    { border-left-color: $info;    .stat-card__icon { background: rgba($info, 0.1);    color: $info;    } }
-    &--danger  { border-left-color: $danger;  .stat-card__icon { background: rgba($danger, 0.1);  color: $danger;  } }
+    @each $name in ('success', 'warning', 'info', 'danger', 'secondary') {
+        &--#{$name} {
+            border-left-color: color($name);
+            .stat-card__icon { background: rgba(color($name), 0.1); color: color($name); }
+        }
+    }
 
     &__icon {
         width: 52px;
         height: 52px;
+        flex-shrink: 0;
         border-radius: $radius;
         @include flex-center;
         background: rgba($primary, 0.1);
         color: $primary;
         font-size: 1.4rem;
-        flex-shrink: 0;
     }
 
     &__body { flex: 1; min-width: 0; }
 
     &__label {
         font-size: 0.78rem;
-        color: #888;
+        color: $text-muted;
         margin: 0 0 0.2rem;
         text-transform: uppercase;
         letter-spacing: 0.05em;
     }
 
     &__value {
-        font-size: 1.5rem;
-        font-weight: 700;
-        color: $dark;
+        font-size: $fs-xl;
+        font-weight: $fw-bold;
+        color: $text;
         margin: 0;
         @include truncate;
     }
 
     &__trend {
+        display: block;
+        margin-top: 0.15rem;
         font-size: 0.75rem;
         color: $success;
-        margin-top: 0.15rem;
-        display: block;
+        &.is-down { color: $danger; }
     }
+}
+
+// ── Informations clé/valeur dans une carte : s'étale sur toute la largeur ───────
+//   <dl class="info-grid"><div><dt>Magasin</dt><dd>Boutique ED</dd></div> … </dl>
+.info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: 1rem 1.5rem;
+    margin: 0;
+
+    dt { font-size: $fs-sm; color: $text-muted; margin-bottom: 0.15rem; }
+    dd { margin: 0; font-size: $fs-base; font-weight: $fw-semibold; color: $text; word-break: break-word; }
+
+    &__wide { grid-column: 1 / -1; }   // champ qui occupe toute la ligne (notes…)
+}
+
+// Valeur fixe affichée à la place d'une liste (ex. magasin unique) : <div class="pill-info"><i class="fas fa-store"></i> Boutique ED</div>
+.pill-info {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: $control-height;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid tint($primary, 70%);
+    border-radius: $radius-sm;
+    background: rgba($primary, 0.06);
+    color: $primary-dark;
+    font-weight: $fw-semibold;
+}
+
+// Bloc de totaux : sous-total, remise, total
+.totals {
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 2px solid $border-light;
+
+    &__row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.3rem 0;
+        font-size: $fs-base;
+
+        &--total { margin-top: 0.4rem; padding-top: 0.6rem; border-top: 1px solid $border-light; font-size: $fs-md; font-weight: $fw-bold; }
+    }
+}
+
+// Ligne d'une liste dans une carte (paiement, mouvement…) : texte à gauche, détail à droite
+.list-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.55rem 0;
+    border-bottom: 1px solid $border-light;
+    font-size: $fs-base;
+    &:last-of-type { border-bottom: 0; }
 }

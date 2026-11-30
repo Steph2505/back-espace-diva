@@ -16,7 +16,7 @@ class Article extends Model
     protected $table = 'articles';
 
     protected $fillable = [
-        'categorie_id', 'sous_categorie_id', 'code', 'couleur', 'description', 'entitled',
+        'categorie_id', 'code', 'couleur', 'description', 'entitled',
         'type_stock', 'user_id', 'prix_achat', 'prix_vente_detail',
         'prix_vente_gros', 'code_barre', 'image', 'unite', 'qte_alert',
         'commission_percent',
@@ -31,11 +31,6 @@ class Article extends Model
     public function categories(): BelongsTo
     {
         return $this->belongsTo(Categorie::class, 'categorie_id');
-    }
-
-    public function sousCategorie(): BelongsTo
-    {
-        return $this->belongsTo(SousCategorie::class, 'sous_categorie_id');
     }
 
     // public function magasins(): BelongsToMany
@@ -71,5 +66,26 @@ class Article extends Model
     public function mouvements(): HasMany
     {
         return $this->hasMany(MouvementStock::class);
+    }
+
+    /**
+     * Raison pour laquelle l'article ne peut pas être supprimé (null = suppression possible).
+     * Un article déjà en stock ou déjà vendu doit être conservé pour garder l'historique intact.
+     * Utilise les compteurs withCount('stocks', 'lignesVente') s'ils sont chargés, sinon interroge la base.
+     */
+    public function deleteBlocker(): ?string
+    {
+        $stocks = $this->stocks_count ?? $this->stocks()->count();
+        $ventes = $this->lignes_vente_count ?? $this->lignesVente()->count();
+
+        $raisons = [];
+        if ($stocks > 0) {
+            $raisons[] = "est déjà en stock ({$stocks} magasin" . ($stocks > 1 ? 's' : '') . ')';
+        }
+        if ($ventes > 0) {
+            $raisons[] = "a déjà été vendu ({$ventes} ligne" . ($ventes > 1 ? 's' : '') . ' de vente)';
+        }
+
+        return $raisons ? 'Cet article ' . implode(' et ', $raisons) . '.' : null;
     }
 }

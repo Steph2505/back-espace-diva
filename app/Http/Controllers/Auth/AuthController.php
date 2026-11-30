@@ -25,9 +25,17 @@ class AuthController extends Controller
             'password' => 'required',
         ]);
 
-        if (Auth::attempt($request->only('email', 'password'))) {
+        // Compte bloqué : refusé même avec le bon mot de passe
+        if (Auth::attempt($request->only('email', 'password') + ['status' => true])) {
             $request->session()->regenerate();
             return redirect()->intended(route('dashboard'));
+        }
+
+        $bloque = \App\Models\User::where('email', $request->email)->where('status', false)->exists();
+        if ($bloque && \Illuminate\Support\Facades\Hash::check($request->password, (string) \App\Models\User::where('email', $request->email)->value('password'))) {
+            return back()->withErrors([
+                'email' => 'Votre compte est bloqué. Contactez un administrateur.',
+            ])->withInput($request->only('email'));
         }
 
         return back()->withErrors([

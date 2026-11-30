@@ -15,34 +15,24 @@
         $totalAchats = $client->total_achats;
         $totalPaye   = $client->total_paye;
         $ristourne   = round($totalAchats * ($client->taux_ristourne / 100), 2);
+        // Nombre à 2 décimales au plus, sans zéros inutiles : 49,6 · 50 · 1 240,5
+        $fmt         = fn($n) => rtrim(rtrim(number_format((float) $n, 2, ',', ' '), '0'), ',');
         $dette       = $client->dette_totale;
         $avoir       = $client->avoir;
     @endphp
 
     {{-- Ligne 1 : Informations | Situation financière --}}
-    <div class="row" style="margin-bottom:1.5rem">
+    <div class="row mb-3">
 
         {{-- Informations --}}
         <div class="col-6">
             <div class="card" style="margin-bottom:0">
-                <h5 class="card__title" style="margin-bottom:1rem">Informations</h5>
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem">
-                    <div class="form-group">
-                        <label>Nom</label>
-                        <input type="text" class="form-control" value="{{ $client->nom }}" readonly>
-                    </div>
-                    <div class="form-group">
-                        <label>Prénom</label>
-                        <input type="text" class="form-control" value="{{ $client->prenom }}" readonly>
-                    </div>
-                    <div class="form-group">
-                        <label>Téléphone</label>
-                        <input type="text" class="form-control" value="{{ $client->telephone ?: '—' }}" readonly>
-                    </div>
-                    <div class="form-group">
-                        <label>Email</label>
-                        <input type="email" class="form-control" value="{{ $client->email ?: '—' }}" readonly>
-                    </div>
+                <h5 class="card__title mb-2">Informations</h5>
+                <div class="form-row form-row--2">
+                    <x-ui.input label="Nom" :value="$client->nom" readonly />
+                    <x-ui.input label="Prénom" :value="$client->prenom" readonly />
+                    <x-ui.input label="Téléphone" :value="$client->telephone ?: '—'" readonly />
+                    <x-ui.input label="Email" type="email" :value="$client->email ?: '—'" readonly />
                     <div class="form-group" style="margin-bottom:0">
                         <label>Type de client</label>
                         <div style="margin-top:.25rem">
@@ -53,7 +43,7 @@
                     </div>
                     <div class="form-group" style="margin-bottom:0">
                         <label>Taux ristourne</label>
-                        <strong style="font-size:1rem">{{ $client->taux_ristourne }} %</strong>
+                        <strong style="font-size:1rem">{{ $fmt($client->taux_ristourne) }} %</strong>
                     </div>
                 </div>
             </div>
@@ -62,20 +52,20 @@
         {{-- Situation financière --}}
         <div class="col-6">
             <div class="card" style="margin-bottom:0">
-                <h5 class="card__title" style="margin-bottom:1rem">Situation financière</h5>
+                <h5 class="card__title mb-2">Situation financière</h5>
 
                 <div style="display:flex;justify-content:space-between;padding:.6rem 0;border-bottom:1px solid #f5f5f5">
-                    <span style="color:#555">Total des achats</span>
+                    <span class="text-label">Total des achats</span>
                     <span style="font-weight:700">{{ number_format($totalAchats, 0, ',', ' ') }} FCFA</span>
                 </div>
 
                 <div style="display:flex;justify-content:space-between;padding:.6rem 0;border-bottom:1px solid #f5f5f5">
-                    <span style="color:#555">Total payé</span>
+                    <span class="text-label">Total payé</span>
                     <span style="font-weight:700;color:#27AE60">{{ number_format($totalPaye, 0, ',', ' ') }} FCFA</span>
                 </div>
 
                 <div style="display:flex;justify-content:space-between;padding:.6rem 0;border-bottom:1px solid #f5f5f5">
-                    <span style="color:#555">
+                    <span class="text-label">
                         @if($solde < 0) Dette client
                         @elseif($solde > 0) Avoir (entreprise doit)
                         @else Solde
@@ -93,14 +83,14 @@
                 </div>
 
                 <div style="display:flex;justify-content:space-between;padding:.6rem 0;border-bottom:1px solid #f5f5f5">
-                    <span style="color:#555">
-                        Ristourne ({{ $client->taux_ristourne }}% × total achats)
+                    <span class="text-label">
+                        Ristourne ({{ $fmt($client->taux_ristourne) }} % × total achats)
                     </span>
-                    <span style="font-weight:700;color:#7B3FA0">{{ $totalAchats*$client->taux_ristourne/100 }} FCFA</span>
+                    <span style="font-weight:700;color:#7B3FA0">{{ $fmt($ristourne) }} FCFA</span>
                 </div>
 
                 <div style="display:flex;justify-content:space-between;padding:.6rem 0">
-                    <span style="color:#555">Nombre de ventes</span>
+                    <span class="text-label">Nombre de ventes</span>
                     <span style="font-weight:700">{{ $client->nb_ventes }}</span>
                 </div>
 
@@ -124,7 +114,7 @@
     <div x-data="historiqueVentes({ clientId: {{ $client->id }} })">
 
         {{-- Filtres --}}
-        <div class="card" style="margin-bottom:1rem">
+        <div class="card mb-2">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;padding-bottom:.75rem;border-bottom:1px solid #f0f0f0">
                 <h5 style="font-size:.95rem;font-weight:600;color:#2c3e50;margin:0">
                     <i class="fas fa-history"></i> Historique des ventes
@@ -133,25 +123,25 @@
                     <i class="fas fa-redo"></i> Réinitialiser
                 </button>
             </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem">
+            <div class="form-row form-row--3">
                 <div>
-                    <label style="display:block;font-size:.82rem;font-weight:600;color:#555;margin-bottom:.35rem">N° Vente</label>
+                    <label class="form-label">N° Vente</label>
                     <input type="text" x-model="numeroFilter" @input.debounce.200ms="filtrer()"
                            class="form-control" placeholder="ex: VT-2025-...">
                 </div>
                 <div>
-                    <label style="display:block;font-size:.82rem;font-weight:600;color:#555;margin-bottom:.35rem">Date début</label>
+                    <label class="form-label">Date début</label>
                     <input type="date" x-model="dateDebut" @change="filtrer()" class="form-control">
                 </div>
                 <div>
-                    <label style="display:block;font-size:.82rem;font-weight:600;color:#555;margin-bottom:.35rem">Date fin</label>
+                    <label class="form-label">Date fin</label>
                     <input type="date" x-model="dateFin" @change="filtrer()" class="form-control">
                 </div>
             </div>
         </div>
 
         {{-- Tableau --}}
-        <div class="table-wrapper">
+        <div class="table-wrapper" :class="{ 'is-fetching': loading }">
             <table class="table table--sm">
                 <thead>
                     <tr>
@@ -215,24 +205,7 @@
         </div>
 
         {{-- Pagination --}}
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1rem" x-show="total > 0">
-            <span style="font-size:.875rem;color:#888"
-                  x-text="'Affichage de ' + ((currentPage - 1) * perPage + 1) + ' à ' + Math.min(currentPage * perPage, total) + ' sur ' + total + ' ventes'">
-            </span>
-            <div style="display:flex;align-items:center;gap:.5rem">
-                <button @click="changePage(currentPage - 1)" :disabled="currentPage <= 1"
-                        class="btn btn--outline btn--sm">
-                    <i class="fas fa-chevron-left"></i> Précédent
-                </button>
-                <span style="font-size:.875rem;padding:0 .5rem">
-                    Page <span x-text="currentPage"></span> / <span x-text="lastPage"></span>
-                </span>
-                <button @click="changePage(currentPage + 1)" :disabled="currentPage >= lastPage"
-                        class="btn btn--outline btn--sm">
-                    Suivant <i class="fas fa-chevron-right"></i>
-                </button>
-            </div>
-        </div>
+        <x-ui.pagination label="ventes" />
 
     </div>{{-- fin historiqueVentes --}}
 

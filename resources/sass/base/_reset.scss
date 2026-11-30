@@ -1,0 +1,23 @@
+@use '../abstracts' as *;
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html {
+    -webkit-text-size-adjust: 100%;
+    @include scrollbar(rgba($primary, 0.35), 10px, rgba($primary, 0.6));
+}
+
+body {
+    font-family: $font;
+    font-size: $font-size;
+    line-height: $line-height;
+    background: $bg;
+    color: $text;
+    -webkit-font-smoothing: antialiased;
+}
+
+img { max-width: 100%; height: auto; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+table { border-collapse: collapse; }
+[x-cloak] { display: none !important; }

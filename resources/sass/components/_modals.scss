@@ -1,52 +1,59 @@
-@use '../variables' as *;
-@use '../mixins' as *;
+// =============================================================================
+// MODALE   (voir resources/views/components/ui/modal.blade.php)
+//   Tailles : .modal--lg  .modal--xl
+// =============================================================================
+@use '../abstracts' as *;
 
 .modal-overlay {
     position: fixed;
     inset: 0;
-    background: rgba($dark, 0.5);
-    z-index: 2000;
+    z-index: z('modal');
     @include flex-center;
     padding: 1rem;
+    background: rgba($dark, 0.5);
 }
 
 .modal {
-    background: $white;
-    border-radius: $radius-lg;
     width: 100%;
     max-width: 540px;
+    max-height: calc(100vh - 2rem);
+    display: flex;
+    flex-direction: column;
+    background: $white;
+    border-radius: $radius-lg;
     box-shadow: $shadow-lg;
     animation: modal-in 0.2s ease;
 
-    &--lg  { max-width: 760px; }
-    &--xl  { max-width: 1000px; }
+    &--lg { max-width: 760px; }
+    &--xl { max-width: 1000px; }
 
     &__header {
         @include flex-between;
         padding: 1.25rem 1.5rem;
-        border-bottom: 1px solid #f0f0f0;
-
-        h5 { margin: 0; font-size: 1rem; font-weight: 700; color: $dark; }
+        border-bottom: 1px solid $border-light;
+        h5 { margin: 0; font-size: $fs-md; font-weight: $fw-bold; color: $text; }
     }
 
-    &__body    { padding: 1.5rem; }
-    &__footer  {
-        padding: 1rem 1.5rem;
-        border-top: 1px solid #f0f0f0;
+    &__body   { padding: 1.5rem; overflow-y: auto; @include scrollbar; }
+
+    &__footer {
         display: flex;
         justify-content: flex-end;
         gap: 0.5rem;
+        padding: 1rem 1.5rem;
+        border-top: 1px solid $border-light;
     }
 
     &__close {
-        background: none;
-        border: none;
-        font-size: 1.2rem;
-        cursor: pointer;
-        color: #aaa;
-        padding: 0;
         @include flex-center;
-        &:hover { color: $dark; }
+        padding: 0;
+        border: none;
+        background: none;
+        font-size: 1.2rem;
+        color: $text-disabled;
+        cursor: pointer;
+        transition: $transition;
+        &:hover { color: $text; }
     }
 }
 

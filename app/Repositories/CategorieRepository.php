@@ -48,14 +48,14 @@ class CategorieRepository extends ResourceRepository
     //Listing categ with pagination
     public function pagination($limit, $search = null){
 
-        $categorie = $this->model;
+        $categorie = $this->model->withCount('articles');
 
         if(isset($categorie)){
 
             if($search){
                 $categorie = $categorie->where(function ($query) use ($search){
                     $query->where('entitled','LIKE', "%$search%")
-                          ->whereor('code','LIKE', "%$search%");
+                          ->orWhere('code','LIKE', "%$search%");
                 });
             }
 

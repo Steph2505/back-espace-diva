@@ -74,26 +74,36 @@ class ArticleRepository extends ResourceRepository
         $article->couleur = $data['couleur'] ?? $article->couleur;
         $article->code = $data['code'] ?? $article->code;
         $article->type_stock = $data['type_stock'] ?? $article->type_stock;
-        $article->categorie_id = $data['categorie_id'] ?? $article->categorie_id;
+        if (isset($data['categorie_id'])) {
+            $article->categorie_id = $data['categorie_id'];
+        }
         $article->prix_achat = $data['prix_achat'] ?? $article->prix_achat;
         $article->prix_vente_detail = $data['prix_vente_detail'] ?? $article->prix_vente_detail;
         $article->prix_vente_gros = $data['prix_vente_gros'] ?? $article->prix_vente_gros;
         $article->code_barre = $data['code_barre'] ?? $article->code_barre;
         $article->unite = $data['unite'] ?? $article->unite;
         $article->qte_alert = $data['qte_alert'] ?? $article->qte_alert;
+        $seuilModifie = isset($data['qte_alert']) && is_numeric($data['qte_alert']);
         $article->commission_percent = $data['commission_percent'] ?? $article->commission_percent;
         if (isset($data['image'])) {
             $article->image = $data['image'];
         }
         $article->user_id = Auth::user()->id;
 
-        return $article->save();
+        $resultat = $article->save();
+
+        // Le seuil d'alerte de l'article est celui de toutes ses lignes de stock
+        if ($seuilModifie) {
+            \App\Models\Stock::where('article_id', $article->id)->update(['qty_min' => (int) $data['qte_alert']]);
+        }
+
+        return $resultat;
     }
 
     //Listing categ with pagination
-    public function pagination($search = null, $perPage){
+    public function pagination($search, $perPage){
 
-        $article = $this->model->with('categories');
+        $article = $this->model->with(['categories'])->withCount(['stocks', 'lignesVente']);
 
             if ($search) {
                 $search = trim($search);
@@ -113,7 +123,7 @@ class ArticleRepository extends ResourceRepository
         return $this->model
             ->with(['stocks' => fn($q) => $magasinId ? $q->where('magasin_id', $magasinId) : $q])
             ->whereHas('stocks', function ($q) use ($magasinId) {
-                $q->where('qty_stock', '>', 1)
+                $q->where('qty_stock', '>', 0)
                   ->when($magasinId, fn($q) => $q->where('magasin_id', $magasinId));
             })
             ->where(function ($q) use ($term) {

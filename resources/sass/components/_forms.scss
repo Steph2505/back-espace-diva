@@ -1,57 +1,604 @@
-@use '../variables' as *;
-@use '../mixins' as *;
+// =============================================================================
+// FORMULAIRES : champ, select, textarea, date/heure, fichier, case, radio,
+//               interrupteur, groupe de champs, messages d'aide/erreur.
+//
+//   <div class="form-group">
+//       <label class="is-required">Nom</label>
+//       <input class="form-control is-invalid">
+//       <p class="form-error">Champ obligatoire</p>
+//   </div>
+// =============================================================================
+@use '../abstracts' as *;
 
-.form-group {
-    margin-bottom: 1rem;
+// Chevron des <select> (SVG encodé, couleur $text-muted)
+$select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='none' stroke='%23888888' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
 
-    label {
-        display: block;
-        font-size: 0.82rem;
-        font-weight: 600;
-        color: #555;
-        margin-bottom: 0.35rem;
+// ── Groupe + libellé ─────────────────────────────────────────────────────────
+.form-label,
+.form-group > label,
+.form-label-row > label {
+    display: block;
+    font-size: 0.82rem;
+    font-weight: $fw-semibold;
+    color: $text-label;
+    margin-bottom: 0.35rem;
+
+    &.is-required::after { content: ' *'; color: $danger; }
+}
+
+.form-group { margin-bottom: 1rem; }
+
+// Libellé + action (« + Ajouter ») sur la même ligne.
+// La hauteur de la ligne doit rester celle d'un libellé simple pour que les champs voisins restent alignés.
+.form-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.35rem;
+
+    > label { margin: 0 !important; }
+
+    // Petit bouton carré « + » avec bordure
+    &__add {
+        @include flex-center;
+        flex-shrink: 0;
+        width: 1.3rem;
+        height: 1.3rem;
+        padding: 0;
+        border: 1px solid $primary;
+        border-radius: $radius-sm;
+        background: transparent;
+        color: $primary;
+        font-size: 0.6rem;
+        line-height: 1;
+        cursor: pointer;
+        transition: $transition;
+
+        &:hover { background: $primary; color: $white; }
+        &:focus-visible { outline: none; box-shadow: 0 0 0 $focus-ring-width rgba($primary, 0.25); }
     }
 }
 
+// ── Champ texte / nombre / email / mot de passe / date / heure ───────────────
 .form-control {
-    width: 100%;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid #ddd;
-    border-radius: $radius-sm;
-    font-size: 0.875rem;
-    color: $dark;
-    background: $white;
-    transition: $transition;
-    outline: none;
+    @include control-base;
 
-    &:focus {
-        border-color: $primary;
-        box-shadow: 0 0 0 3px rgba($primary, 0.1);
-    }
+    &.is-invalid { @include control-state($danger); }
+    &.is-valid   { @include control-state($success); }
 
-    &.is-invalid {
-        border-color: $danger;
-        box-shadow: 0 0 0 3px rgba($danger, 0.1);
-    }
+    &--sm { min-height: $control-height-sm; padding: 0.3rem 0.6rem; font-size: $fs-sm; }
+    &--lg { min-height: $control-height-lg; padding: 0.65rem 1rem; font-size: $fs-md; }
 }
 
-select.form-control { cursor: pointer; }
 textarea.form-control { resize: vertical; min-height: 80px; }
 
-.form-error {
-    font-size: 0.78rem;
-    color: $danger;
-    margin-top: 0.25rem;
+// ── Select ───────────────────────────────────────────────────────────────────
+select.form-control,
+.form-select {
+    @include control-base;
+    appearance: none;
+    cursor: pointer;
+    padding-right: 2rem;
+    background-image: $select-arrow;
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 0.75rem;
+
+    &[multiple] { background-image: none; padding-right: 0.75rem; }
+    &.is-invalid { @include control-state($danger); }
+    &:disabled { cursor: not-allowed; }
 }
 
+// ── Date / heure ─────────────────────────────────────────────────────────────
+// Icône du sélecteur native alignée sur la charte.
+input[type='date'].form-control,
+input[type='datetime-local'].form-control,
+input[type='time'].form-control,
+input[type='month'].form-control {
+    min-width: 9.5rem;
+    cursor: pointer;
+
+    &::-webkit-calendar-picker-indicator {
+        cursor: pointer;
+        opacity: 0.55;
+        transition: opacity 0.2s ease;
+        &:hover { opacity: 1; }
+    }
+}
+
+// Plage de dates : <div class="date-range"><input type=date> <span>→</span> <input type=date></div>
+.date-range {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    > span { color: $text-muted; font-size: $fs-sm; }
+}
+
+// ── Fichier ──────────────────────────────────────────────────────────────────
+input[type='file'].form-control {
+    padding: 0.35rem 0.5rem;
+    cursor: pointer;
+
+    &::file-selector-button {
+        margin-right: 0.75rem;
+        padding: 0.3rem 0.8rem;
+        border: 0;
+        border-radius: $radius-sm;
+        background: rgba($primary, 0.1);
+        color: $primary-dark;
+        font-weight: $fw-medium;
+        cursor: pointer;
+        transition: $transition;
+    }
+    &:hover::file-selector-button { background: rgba($primary, 0.2); }
+}
+
+// ── Case à cocher / radio : <label class="form-check"><input type=checkbox><span>…</span></label>
+.form-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 !important;
+    font-size: $fs-base !important;
+    font-weight: $fw-normal !important;
+    color: $text !important;
+    cursor: pointer;
+
+    input[type='checkbox'],
+    input[type='radio'] {
+        appearance: none;
+        flex-shrink: 0;
+        width: 1.05rem;
+        height: 1.05rem;
+        margin: 0;
+        border: 1.5px solid $border;
+        background: $white;
+        cursor: pointer;
+        transition: $transition;
+        display: inline-grid;
+        place-content: center;
+
+        &:hover:not(:disabled) { border-color: $primary; }
+        &:focus-visible { @include focus-ring; }
+        &:checked { background: $primary; border-color: $primary; }
+        &:disabled { background: $bg; cursor: not-allowed; & + span { color: $text-muted; } }
+    }
+
+    input[type='checkbox'] {
+        border-radius: $radius-sm;
+        &::after {
+            content: '';
+            width: 0.3rem; height: 0.55rem;
+            border: solid $white;
+            border-width: 0 2px 2px 0;
+            transform: rotate(45deg) scale(0);
+            transition: transform 0.15s ease;
+            margin-top: -2px;
+        }
+        &:checked::after { transform: rotate(45deg) scale(1); }
+    }
+
+    input[type='radio'] {
+        border-radius: 50%;
+        &::after {
+            content: '';
+            width: 0.45rem; height: 0.45rem;
+            border-radius: 50%;
+            background: $white;
+            transform: scale(0);
+            transition: transform 0.15s ease;
+        }
+        &:checked::after { transform: scale(1); }
+    }
+}
+
+// ── Interrupteur : <label class="switch"><input type=checkbox><span class="switch__track"></span>Actif</label>
+.switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0 !important;
+    font-size: $fs-base !important;
+    font-weight: $fw-normal !important;
+    color: $text !important;
+    cursor: pointer;
+
+    input { @include visually-hidden; }
+
+    &__track {
+        position: relative;
+        width: 2.4rem;
+        height: 1.3rem;
+        flex-shrink: 0;
+        border-radius: $radius-pill;
+        background: $border;
+        transition: $transition;
+
+        &::after {
+            content: '';
+            position: absolute;
+            top: 2px; left: 2px;
+            width: calc(1.3rem - 4px);
+            height: calc(1.3rem - 4px);
+            border-radius: 50%;
+            background: $white;
+            box-shadow: $shadow-sm;
+            transition: transform 0.2s ease;
+        }
+    }
+
+    input:checked + .switch__track { background: $primary; &::after { transform: translateX(1.1rem); } }
+    input:focus-visible + .switch__track { box-shadow: 0 0 0 $focus-ring-width rgba($primary, 0.25); }
+    input:disabled + .switch__track { opacity: 0.5; cursor: not-allowed; }
+}
+
+// ── Groupe de champs : addon (icône, unité) + champ + bouton ────────────────
+//   <div class="input-group">
+//       <span class="input-group__addon"><i class="fas fa-search"></i></span>
+//       <input class="form-control">
+//       <button class="btn btn--primary">OK</button>
+//   </div>
+.input-group {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+
+    > .form-control { flex: 1; min-width: 0; position: relative; }
+
+    &__addon,
+    .input-group-text {
+        display: inline-flex;
+        align-items: center;
+        padding: 0 0.75rem;
+        background: $bg;
+        border: 1px solid $border;
+        color: $text-muted;
+        font-size: $fs-base;
+        white-space: nowrap;
+    }
+
+    > :not(:first-child) { margin-left: -1px; }
+    > :not(:first-child):not(:last-child) { border-radius: 0; }
+    > :first-child { border-radius: $radius-sm 0 0 $radius-sm; }
+    > :last-child  { border-radius: 0 $radius-sm $radius-sm 0; }
+    > :only-child  { border-radius: $radius-sm; }
+
+    > .form-control:focus { z-index: 1; }
+    > .btn { min-height: auto; }
+
+    // Compat. anciennes vues
+    &-append { display: flex; margin-left: -1px; }
+    &-sm .form-control { min-height: $control-height-sm; font-size: $fs-sm; }
+}
+
+// Champ avec icône à l'intérieur : <div class="field-icon"><i class="fas fa-search"></i><input class="form-control"></div>
+.field-icon {
+    position: relative;
+    > i {
+        position: absolute;
+        left: 0.75rem; top: 50%;
+        transform: translateY(-50%);
+        color: $text-muted;
+        pointer-events: none;
+        font-size: 0.85rem;
+    }
+    > .form-control { padding-left: 2.25rem; }
+}
+
+// Champ mot de passe avec bouton œil : <div class="password-field"><input class="form-control"><button class="password-field__toggle">
+.password-field {
+    position: relative;
+
+    > .form-control { padding-right: 2.6rem; }
+    // l'icône native d'Edge/IE fait doublon avec la nôtre
+    > .form-control::-ms-reveal { display: none; }
+
+    &__toggle {
+        position: absolute;
+        top: 50%;
+        right: 0.3rem;
+        transform: translateY(-50%);
+        @include flex-center;
+        width: 2rem;
+        height: 2rem;
+        padding: 0;
+        border: 0;
+        border-radius: $radius-sm;
+        background: transparent;
+        color: $text-muted;
+        font-size: 0.9rem;
+        cursor: pointer;
+        transition: $transition;
+
+        &:hover { color: $primary; background: rgba($primary, 0.08); }
+        &:focus-visible { outline: none; box-shadow: 0 0 0 $focus-ring-width rgba($primary, 0.25); color: $primary; }
+    }
+}
+
+// ── Messages ─────────────────────────────────────────────────────────────────
+.form-error { font-size: 0.78rem; color: $danger;     margin-top: 0.25rem; }
+.form-hint  { font-size: 0.78rem; color: $text-muted; margin-top: 0.25rem; }
+.invalid-feedback { @extend .form-error; }
+
+// ── Mise en page ─────────────────────────────────────────────────────────────
 .form-row {
     display: grid;
     gap: 1rem;
 
-    &--2 { grid-template-columns: 1fr 1fr; }
-    &--3 { grid-template-columns: 1fr 1fr 1fr; }
+    &--2 { grid-template-columns: repeat(2, 1fr); }
+    &--3 { grid-template-columns: repeat(3, 1fr); }
+    &--4 { grid-template-columns: repeat(4, 1fr); }
 
-    @include respond-to('md') {
-        grid-template-columns: 1fr !important;
+    // Ligne d'ajout : liste large + quantité + bouton, alignés sur le bas des champs
+    &--add { grid-template-columns: minmax(0, 2fr) minmax(0, 0.8fr) auto; align-items: end; }
+
+    // Un champ large (liste) suivi d'un champ court (quantité)
+    &--wide-first { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+
+    // Un champ large (liste) suivi de deux champs courts (quantité, prix) sur une seule ligne
+    &--article { grid-template-columns: minmax(0, 2fr) minmax(0, 0.9fr) minmax(0, 1.2fr); }
+
+    @include respond-to('lg') { &--3, &--4 { grid-template-columns: repeat(2, 1fr); } }
+    @include respond-to('md') { grid-template-columns: 1fr !important; }
+}
+
+// Barre de filtres : <div class="form-inline"> champs alignés qui passent à la ligne
+.form-inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem;
+    .form-group { margin-bottom: 0; }
+}
+
+.form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid $border-light;
+}
+
+// Variante placée en haut du formulaire : sans filet ni marge supérieure
+.form-actions--top {
+    margin: 0 0 1.25rem;
+    padding: 0;
+    border-top: 0;
+}
+
+// ── Formulaire en deux colonnes : champs à gauche, description / image / actions à droite
+//   <form> <div class="form-split"> <div class="form-split__main">…</div> <aside class="form-split__side">…</aside> </div> </form>
+.form-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: 2rem;
+    align-items: stretch;   // la colonne de droite prend la hauteur de celle de gauche
+
+    // Le dernier champ de la colonne de gauche ne laisse pas de marge :
+    // la barre d'actions de droite s'aligne ainsi exactement sur lui.
+    &__main > :last-child {
+        margin-bottom: 0 !important;
+        .form-group { margin-bottom: 0; }
     }
+
+    &__side {
+        display: flex;
+        flex-direction: column;
+        padding-left: 2rem;
+        border-left: 1px solid $border-light;
+
+        // Boutons collés en bas, au niveau de la dernière ligne de champs
+        .btn-bar { margin-top: auto; padding-top: 1rem; }
+    }
+
+    @include respond-to('lg') {
+        grid-template-columns: 1fr;
+        gap: 0;
+
+        &__main { margin-bottom: 1rem; }
+        &__side { padding-left: 0; border-left: 0; .btn-bar { margin-top: 0.5rem; } }
+    }
+}
+
+// ── Zone de dépôt d'image (voir components/ui/image-input.blade.php) ────────────
+.dropzone {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-height: 5.5rem;
+    padding: 0.75rem;
+    border: 1.5px dashed $border;
+    border-radius: $radius;
+    background: $light;
+    transition: $transition;
+
+    &:hover { border-color: tint($primary, 40%); }
+    &.is-dragover { border-color: $primary; background: rgba($primary, 0.06); }
+    &.has-image { border-style: solid; background: $white; }
+
+    &__img {
+        flex-shrink: 0;
+        width: 5rem;
+        height: 5rem;
+        object-fit: cover;
+        border-radius: $radius-sm;
+        border: 1px solid $border-light;
+        background: $white;
+    }
+
+    &__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+
+    &__empty {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.15rem;
+        font-size: $fs-base;
+        color: $text-label;
+
+        > i { font-size: 1.4rem; color: $primary; margin-bottom: 0.15rem; }
+        small { color: $text-muted; font-size: $fs-xs; }
+    }
+
+    &__info { display: flex; flex-direction: column; min-width: 0; small { color: $text-muted; font-size: $fs-xs; } }
+    &__name { @include truncate; font-size: $fs-base; font-weight: $fw-medium; color: $text; }
+
+    &__actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+}
+
+// ── Select avec recherche (components/ui/select.blade.php) ──────────────────────
+.ss {
+    position: relative;
+
+    // <select> natif : conservé pour la soumission/validation, invisible
+    &__native {
+        position: absolute;
+        left: 0; bottom: 0;
+        width: 100%; height: 1px;
+        padding: 0; border: 0;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    // Champ visible : même apparence qu'un .form-control
+    &__control {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding-right: 0.75rem;
+        cursor: pointer;
+        user-select: none;
+    }
+
+    &__value {
+        flex: 1;
+        min-width: 0;
+        @include truncate;
+        &.is-placeholder { color: $text-disabled; }
+    }
+
+    &__chevron { font-size: 0.7rem; color: $text-muted; transition: transform 0.2s ease; }
+    &.is-open &__chevron { transform: rotate(180deg); }
+    &.is-open &__control { @include focus-ring; }
+
+    &__clear {
+        @include flex-center;
+        width: 1.2rem; height: 1.2rem;
+        border-radius: 50%;
+        color: $text-muted;
+        font-size: 0.65rem;
+        &:hover { background: rgba($dark, 0.08); color: $text; }
+    }
+
+    &.is-disabled &__control { background-color: $bg; color: $text-muted; cursor: not-allowed; }
+
+    // Panneau déroulant
+    &__panel {
+        position: absolute;
+        top: calc(100% + 4px);
+        left: 0; right: 0;
+        z-index: z('dropdown');
+        overflow: hidden;
+        background: $white;
+        border: 1px solid $border;
+        border-radius: $radius;
+        box-shadow: $shadow;
+
+        &.is-up { top: auto; bottom: calc(100% + 4px); }
+    }
+
+    &__search {
+        position: relative;
+        padding: 0.5rem;
+        border-bottom: 1px solid $border-light;
+
+        > i {
+            position: absolute;
+            left: 1.1rem; top: 50%;
+            transform: translateY(-50%);
+            font-size: 0.75rem;
+            color: $text-muted;
+            pointer-events: none;
+        }
+
+        input {
+            @include control-base;
+            min-height: $control-height-sm;
+            padding: 0.3rem 0.6rem 0.3rem 2rem;
+            font-size: $fs-sm;
+        }
+    }
+
+    &__list {
+        max-height: 14rem;
+        margin: 0;
+        padding: 0.25rem;
+        overflow-y: auto;
+        list-style: none;
+        @include scrollbar;
+    }
+
+    &__option {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        padding: 0.45rem 0.65rem;
+        border-radius: $radius-sm;
+        font-size: $fs-base;
+        color: $text;
+        cursor: pointer;
+
+        &.is-active   { background: rgba($primary, 0.07); }
+        &.is-selected { color: $primary-dark; font-weight: $fw-semibold; &::after { content: '\2713'; font-size: 0.8rem; color: $primary; } }
+        &.is-disabled { color: $text-disabled; cursor: not-allowed; }
+    }
+
+    &__empty { padding: 0.75rem; text-align: center; font-size: $fs-sm; color: $text-muted; }
+}
+
+// Barre de recherche centrée au-dessus d'une liste : <div class="search-bar field-icon"><i …></i><input class="form-control"></div>
+.search-bar {
+    max-width: 30rem;
+    margin: 0 auto 1.5rem;
+}
+
+// Barre de filtres centrée au-dessus d'une liste : recherche + listes déroulantes sur une ligne
+//   <div class="filter-bar"><div class="field-icon">…</div> <x-ui.select wrapper-class="filter-bar__select" …></div>
+.filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 0.75rem;
+    max-width: 44rem;
+    margin: 0 auto 1.5rem;
+
+    > .field-icon { flex: 1 1 18rem; min-width: 0; }
+    .form-group   { margin-bottom: 0; }
+    &__select     { flex: 0 1 12rem; min-width: 10rem; }
+
+    // Trois contrôles ou plus : la barre est plus large
+    &--wide { max-width: 60rem; }
+
+    // Téléphone : chaque contrôle occupe toute la largeur
+    @include respond-to('md') {
+        &__select { flex: 1 1 100%; }
+    }
+}
+
+// Barre de période sous les filtres : dates (du … au …) + raccourcis
+.period-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 0.75rem 1.25rem;
+    margin: -0.5rem auto 1.5rem;
+
+    &__label { margin: 0; font-size: $fs-sm; font-weight: $fw-semibold; color: $text-label; }
+    .date-range input { min-width: 0; width: 9.5rem; }
 }

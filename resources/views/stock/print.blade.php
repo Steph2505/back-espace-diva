@@ -21,6 +21,11 @@
         .badge--rupture { background: #fee2e2; color: #991b1b; }
         .footer { margin-top: 24px; padding-top: 12px; border-top: 1px solid #ddd; font-size: 10px; color: #aaa; display: flex; justify-content: space-between; }
         .summary-row { background: #f3ebfa !important; font-weight: 600; }
+        .num { text-align: right; font-variant-numeric: tabular-nums; }
+        .group-row td { background: #ede3f8; color: #5a2d78; font-weight: 700; padding: 8px 10px; border-bottom: 1px solid #d9c8ee; }
+        .subtotal-row td { background: #f3ebfa; font-weight: 600; padding: 7px 10px; }
+        thead { display: table-header-group; }          /* l'en-tête se répète sur chaque page imprimée */
+        tr { page-break-inside: avoid; }
         .no-print { display: none; }
         @media screen {
             .no-print { display: block; margin-bottom: 16px; }
@@ -62,13 +67,24 @@
     <div class="filters-summary">
         <strong>Filtres appliqués :</strong>
         Magasin : <strong>{{ $magasin->entitled ?? 'Tous' }}</strong>
+        @if(request('statut'))
+        &nbsp;|&nbsp; Statut : <strong>{{ ['rupture' => 'Rupture', 'alerte' => 'Alerte', 'ok' => 'OK'][request('statut')] }}</strong>
+        @endif
         @if(request('search'))
         &nbsp;|&nbsp; Recherche : <strong>{{ request('search') }}</strong>
         @endif
-        &nbsp;|&nbsp; Total articles : <strong>{{ $stocks->count() }}</strong>
-        &nbsp;|&nbsp; En rupture : <strong>{{ $stocks->where('qty_stock', 0)->count() }}</strong>
+        &nbsp;|&nbsp; Lignes de stock : <strong>{{ $stocks->count() }}</strong>
+        &nbsp;|&nbsp; En rupture : <strong>{{ $stocks->filter(fn($s) => $s->qty_stock <= 0)->count() }}</strong>
         &nbsp;|&nbsp; En alerte : <strong>{{ $stocks->filter(fn($s) => $s->qty_stock > 0 && $s->qty_stock <= $s->qty_min)->count() }}</strong>
     </div>
+
+    @php
+        // Sans magasin choisi, on groupe par magasin (en-tête de groupe + sous-total) : pas de colonne Magasin, elle ferait doublon
+        $groupes  = $magasin ? collect([null => $stocks]) : $stocks->groupBy(fn($s) => $s->magasin->entitled ?? '—');
+        $nbCol    = 8;
+        $n        = 0;
+        $statut   = fn($s) => $s->qty_stock <= 0 ? ['Rupture', 'rupture'] : ($s->qty_stock <= $s->qty_min ? ['Alerte', 'alert'] : ['OK', 'ok']);
+    @endphp
 
     <table>
         <thead>
@@ -77,44 +93,50 @@
                 <th>Article</th>
                 <th>Code</th>
                 <th>Catégorie</th>
-                <th>Unité</th>
-                <th>Seuil min.</th>
-                <th>Stock actuel</th>
+                <th class="num">Seuil d'alerte</th>
+                <th class="num">Stock actuel</th>
                 <th>Statut</th>
             </tr>
         </thead>
         <tbody>
-            @forelse($stocks as $i => $s)
-            <tr>
-                <td>{{ $i + 1 }}</td>
-                <td><strong>{{ $s->article->entitled }}</strong></td>
-                <td><code>{{ $s->article->code }}</code></td>
-                <td>{{ $s->article->categories->entitled ?? '—' }}</td>
-                <td>{{ $s->article->unite }}</td>
-                <td>{{ $s->qty_min }}</td>
-                <td><strong>{{ $s->qty_stock }}</strong></td>
-                <td>
-                    @if($s->qty_stock == 0)
-                        <span class="badge badge--rupture">Rupture</span>
-                    @elseif($s->qty_stock <= $s->qty_min)
-                        <span class="badge badge--alert">Alerte</span>
-                    @else
-                        <span class="badge badge--ok">OK</span>
-                    @endif
-                </td>
-            </tr>
+            @forelse($groupes as $nomMagasin => $lignes)
+                @if(!$magasin)
+                <tr class="group-row">
+                    <td colspan="{{ $nbCol }}">{{ $nomMagasin }} — {{ $lignes->count() }} ligne{{ $lignes->count() > 1 ? 's' : '' }}</td>
+                </tr>
+                @endif
+
+                @foreach($lignes as $s)
+                @php [$libelle, $classe] = $statut($s); @endphp
+                <tr>
+                    <td>{{ ++$n }}</td>
+                    <td><strong>{{ $s->article->entitled }}</strong></td>
+                    <td><code>{{ $s->article->code }}</code></td>
+                    <td>{{ $s->article->categories->entitled ?? '—' }}</td>
+                    <td class="num">{{ $s->qty_min }}</td>
+                    <td class="num"><strong>{{ $s->qty_stock }}</strong> {{ $s->article->unite }}</td>
+                    <td><span class="badge badge--{{ $classe }}">{{ $libelle }}</span></td>
+                </tr>
+                @endforeach
+
+                @if(!$magasin && $groupes->count() > 1)
+                <tr class="subtotal-row">
+                    <td colspan="{{ $nbCol - 2 }}" class="num">Sous-total {{ $nomMagasin }} :</td>
+                    <td colspan="2">{{ $lignes->sum('qty_stock') }} unité(s)</td>
+                </tr>
+                @endif
             @empty
             <tr>
-                <td colspan="8" style="text-align:center;padding:24px;color:#aaa">
-                    Aucun article en stock pour ce magasin.
+                <td colspan="{{ $nbCol }}" style="text-align:center;padding:24px;color:#aaa">
+                    Aucune ligne de stock ne correspond aux filtres.
                 </td>
             </tr>
             @endforelse
 
             @if($stocks->count() > 0)
             <tr class="summary-row">
-                <td colspan="6" style="text-align:right;padding:8px 10px">Total quantités en stock :</td>
-                <td colspan="2" style="padding:8px 10px">{{ $stocks->sum('qty_stock') }} unités</td>
+                <td colspan="{{ $nbCol - 2 }}" class="num" style="padding:8px 10px">Total général des quantités en stock :</td>
+                <td colspan="2" style="padding:8px 10px">{{ $stocks->sum('qty_stock') }} unité(s)</td>
             </tr>
             @endif
         </tbody>
