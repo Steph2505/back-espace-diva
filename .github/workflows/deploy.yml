@@ -103,6 +103,15 @@ jobs:
                fi; \
              fi; echo 'Dossier distant OK.'"
 
+      # Le .env vit sur le serveur (jamais déployé). Contrôlé AVANT la copie : un .env
+      # inutilisable doit bloquer le déploiement sans laisser un site à moitié mis à jour.
+      # Le script est envoyé par l'entrée standard, il n'est pas copié sur le serveur.
+      - name: Contrôler le .env du serveur
+        run: |
+          ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=yes \
+            "${REMOTE_USER}@${REMOTE_HOST}" \
+            "cd ${REMOTE_PATH} && ${PHP_REMOTE}" < .github/scripts/check-env.php
+
       # --delete efface ce qui n'est pas dans le dépôt : les exclusions protègent le serveur.
       # storage/app/public et public/storage : images d'articles envoyées en ligne. NE PAS RETIRER.
       - name: Rsync vers o2switch
@@ -132,16 +141,11 @@ jobs:
 
       # Pas de db:seed ici : UserSeeder crée des comptes (superadmin@diva.sn...) avec le
       # mot de passe « password ». Les seeders se lancent à la main, une seule fois.
-      # Le .env vit sur le serveur (jamais déployé). Sans lui, pas de base :
-      # on s'arrête avec un message clair plutôt que de migrer à l'aveugle.
       - name: Post-déploiement (lien storage, migrations, caches)
         run: |
           ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=yes \
             "${REMOTE_USER}@${REMOTE_HOST}" \
             "cd ${REMOTE_PATH} && \
-             { test -f .env || { echo '.env absent sur le serveur : le créer (voir .env.example) puis relancer.'; exit 4; }; } && \
-             { ! grep -n 'À FOURNIR' .env | cut -d= -f1 | grep . || { echo 'Valeurs [À FOURNIR] restantes dans le .env (lignes ci-dessus) : les remplir puis relancer.'; exit 5; }; } && \
-             { grep -Eq '^APP_KEY=\"?base64:[A-Za-z0-9+/]{43}=\"?[[:space:]]*$' .env || { echo 'APP_KEY absente ou mal formée dans le .env (attendu : APP_KEY=base64:... sur une seule ligne) : toutes les pages répondraient 500.'; exit 6; }; } && \
              { [ -L public/storage ] || ${PHP_REMOTE} artisan storage:link; } && \
              ${PHP_REMOTE} artisan migrate --force && \
              ${PHP_REMOTE} artisan config:clear && \
