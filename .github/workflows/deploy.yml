@@ -140,6 +140,7 @@ jobs:
             "${REMOTE_USER}@${REMOTE_HOST}" \
             "cd ${REMOTE_PATH} && \
              { test -f .env || { echo '.env absent sur le serveur : le créer (voir .env.example) puis relancer.'; exit 4; }; } && \
+             { ! grep -n 'À FOURNIR' .env | cut -d= -f1 | grep . || { echo 'Valeurs [À FOURNIR] restantes dans le .env (lignes ci-dessus) : les remplir puis relancer.'; exit 5; }; } && \
              { [ -L public/storage ] || ${PHP_REMOTE} artisan storage:link; } && \
              ${PHP_REMOTE} artisan migrate --force && \
              ${PHP_REMOTE} artisan config:clear && \
