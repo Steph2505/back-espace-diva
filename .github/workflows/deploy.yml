@@ -1,0 +1,198 @@
+name: Deploy - Espace DIVA
+
+# Modèle de branches
+# ------------------
+#   dev  : https://dev.espacediva.store   Chaque poussée déploie.
+#   test : https://test.espacediva.store  Chaque poussée déploie.
+#   prod : https://espacediva.store       Chaque poussée déploie.
+#
+# dev et test partagent la MÊME base de données (même DB_* dans leurs deux .env).
+# Conséquence : une migration poussée sur dev s'applique aussi à la base de test.
+# prod a sa propre base.
+#
+# Mettre en ligne = fusionner dev dans test, puis test dans prod, et pousser.
+# `workflow_dispatch` permet de relancer à la main depuis l'onglet Actions.
+#
+# Repris de luxe, menu-qr et IBEY (o2switch, whitelist SSH par cPanel UAPI).
+
+on:
+  push:
+    branches: [dev, test, prod]
+  workflow_dispatch:
+
+# Groupe unique pour les trois environnements : deux déploiements simultanés
+# se couperaient l'un l'autre, car le retrait de l'IP vide toute la whitelist.
+concurrency:
+  group: deploy-espace-diva
+  cancel-in-progress: false
+
+env:
+  REMOTE_HOST: ${{ secrets.CPANEL_SERVER }}
+  REMOTE_USER: ${{ secrets.CPANEL_USERNAME }}
+  DOMAINE: ${{ github.ref_name == 'prod' && 'espacediva.store' || format('{0}.espacediva.store', github.ref_name) }}
+  # Même compte et même convention que les autres sites : un dossier par domaine.
+  REMOTE_PATH: /home3/sc1zeucoder/${{ github.ref_name == 'prod' && 'espacediva.store' || format('{0}.espacediva.store', github.ref_name) }}/
+  PHP_REMOTE: /opt/alt/php82/usr/bin/php -c ~/php82-custom.ini
+
+jobs:
+  deploy:
+    # workflow_dispatch peut viser n'importe quelle branche : seules dev, test et prod ont un serveur.
+    if: github.ref_name == 'dev' || github.ref_name == 'test' || github.ref_name == 'prod'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, bcmath, curl, dom, fileinfo, gd, openssl, pdo_mysql, tokenizer, xml, zip
+          coverage: none
+
+      # Le dépôt n'embarque pas vendor/. --no-dev retire Ignition du serveur.
+      - name: Composer install (production)
+        run: composer install --no-dev --prefer-dist --no-interaction --no-progress --optimize-autoloader
+
+      # public/build est ignoré par git : Vite le construit ici, à partir de package-lock.json.
+      - name: Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Build des assets (Vite)
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          test -f public/build/manifest.json || { echo "::error::public/build/manifest.json absent après le build."; exit 1; }
+
+      - name: IP du runner
+        id: runnerip
+        run: echo "ip=$(curl -fsS https://api.ipify.org)" >> "$GITHUB_OUTPUT"
+
+      # Fonctions UAPI du module SshWhitelist, reprises de luxe :
+      #   ajout   : SshWhitelist/add?address=IP&port=22
+      #   retrait : SshWhitelist/remove_all (pas de retrait ciblé : la whitelist du compte est vidée)
+      - name: Autoriser l'IP du runner (cPanel UAPI)
+        run: |
+          curl -fsS --max-time 30 \
+            -H "Authorization: cpanel ${{ secrets.CPANEL_USERNAME }}:${{ secrets.CPANEL_API_TOKEN }}" \
+            "https://${REMOTE_HOST}:2083/execute/SshWhitelist/add?address=${{ steps.runnerip.outputs.ip }}&port=22" \
+            | tee /tmp/whitelist.json
+          grep -q '"errors":null' /tmp/whitelist.json || { echo "::error::Whitelist refusée par cPanel"; exit 1; }
+
+      - name: Clé SSH
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -p 22 -H "$REMOTE_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      # Garde-fou avant rsync --delete (repris d'IBEY) : le dossier doit exister
+      # (domaine créé dans cPanel) et être vide ou contenir déjà ce projet Laravel.
+      # Un mauvais chemin ne doit jamais effacer autre chose.
+      - name: Vérifier le dossier distant
+        run: |
+          ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=yes "${REMOTE_USER}@${REMOTE_HOST}" \
+            "test -d '${REMOTE_PATH}' || { echo 'Dossier ${REMOTE_PATH} absent : créer ${DOMAINE} dans cPanel (racine : ${REMOTE_PATH}public).'; exit 2; }; \
+             if [ -n \"\$(ls -A '${REMOTE_PATH}')\" ] && [ ! -f '${REMOTE_PATH}artisan' ]; then \
+               if [ -n \"\$(ls -A '${REMOTE_PATH}' | grep -vxE 'public|cgi-bin|\\.well-known|\\.htaccess|\\.env')\" ]; then \
+                 echo 'Le dossier contient autre chose qu un projet Laravel : déploiement refusé.'; ls -A '${REMOTE_PATH}'; exit 3; \
+               fi; \
+             fi; echo 'Dossier distant OK.'"
+
+      # --delete efface ce qui n'est pas dans le dépôt : les exclusions protègent le serveur.
+      # storage/app/public et public/storage : images d'articles envoyées en ligne. NE PAS RETIRER.
+      - name: Rsync vers o2switch
+        run: |
+          rsync -az --delete \
+            -e "ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=yes" \
+            --exclude='.git' \
+            --exclude='.github' \
+            --exclude='.claude' \
+            --exclude='.vscode' \
+            --exclude='.env' \
+            --exclude='.env.example' \
+            --exclude='CLAUDE.md' \
+            --exclude='note' \
+            --exclude='node_modules' \
+            --exclude='tests' \
+            --exclude='phpunit.xml' \
+            --exclude='.phpunit.result.cache' \
+            --exclude='public/hot' \
+            --exclude='public/storage' \
+            --exclude='storage/app/public/*' \
+            --exclude='storage/logs/*' \
+            --exclude='storage/framework/cache/data/*' \
+            --exclude='storage/framework/sessions/*' \
+            --exclude='storage/framework/views/*' \
+            ./ "${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_PATH}"
+
+      # Pas de db:seed ici : UserSeeder crée des comptes (superadmin@diva.sn...) avec le
+      # mot de passe « password ». Les seeders se lancent à la main, une seule fois.
+      # Le .env vit sur le serveur (jamais déployé). Sans lui, pas de base :
+      # on s'arrête avec un message clair plutôt que de migrer à l'aveugle.
+      - name: Post-déploiement (lien storage, migrations, caches)
+        run: |
+          ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=yes \
+            "${REMOTE_USER}@${REMOTE_HOST}" \
+            "cd ${REMOTE_PATH} && \
+             { test -f .env || { echo '.env absent sur le serveur : le créer (voir .env.example) puis relancer.'; exit 4; }; } && \
+             { [ -L public/storage ] || ${PHP_REMOTE} artisan storage:link; } && \
+             ${PHP_REMOTE} artisan migrate --force && \
+             ${PHP_REMOTE} artisan config:clear && \
+             ${PHP_REMOTE} artisan cache:clear && \
+             ${PHP_REMOTE} artisan view:clear && \
+             ${PHP_REMOTE} artisan route:clear"
+
+      # Le .env du serveur ne passe par aucune relecture (cf. luxe, 18/09/2026 :
+      # MAIL_MAILER=log et APP_ENV=local restés en ligne plusieurs jours).
+      # Avertit seulement, ne fait jamais échouer le déploiement.
+      - name: Vérifier la configuration du serveur
+        continue-on-error: true
+        run: |
+          CONF=$(ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=yes \
+            "${REMOTE_USER}@${REMOTE_HOST}" \
+            "cd ${REMOTE_PATH} && grep -E '^(APP_ENV|APP_DEBUG|APP_URL|DB_DATABASE|MAIL_MAILER|MAIL_FROM_ADDRESS)=' .env || true")
+
+          echo "$CONF"
+
+          if [ "${GITHUB_REF_NAME}" = "prod" ]; then
+            echo "$CONF" | grep -q '^APP_ENV=production' \
+              || echo "::warning::APP_ENV n'est pas « production » sur ${DOMAINE}."
+          fi
+
+          echo "$CONF" | grep -qi '^APP_DEBUG=false' \
+            || echo "::warning::APP_DEBUG n'est pas « false » sur ${DOMAINE} : une erreur afficherait la configuration au visiteur."
+
+          echo "$CONF" | grep -q "^APP_URL=https://${DOMAINE}" \
+            || echo "::warning::APP_URL ne vaut pas https://${DOMAINE} : les liens « mot de passe oublié » seraient faux."
+
+          # Mot de passe oublié et e-mail de bienvenue : avec log, ils répondraient sans rien envoyer.
+          echo "$CONF" | grep -Eq '^MAIL_MAILER="?smtp"?\s*$' \
+            || echo "::warning::MAIL_MAILER n'est pas « smtp » sur ${DOMAINE} : les e-mails ne partiront pas."
+
+          echo "$CONF" | grep -Eq '^MAIL_FROM_ADDRESS="?[^"@]+@espacediva\.store"?\s*$' \
+            || echo "::warning::MAIL_FROM_ADDRESS n'est pas sur le domaine espacediva.store. SPF et DKIM échoueront, les envois partiront en spam."
+
+      - name: Vérifier que le site répond
+        continue-on-error: true
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "https://${DOMAINE}/login")
+          echo "HTTP $code"
+          [ "$code" = "200" ] || echo "::warning::https://${DOMAINE}/login répond $code."
+
+      # Toujours exécuté, même si le déploiement a échoué.
+      - name: Retirer l'IP du runner de la whitelist
+        if: always() && steps.runnerip.outputs.ip != ''
+        run: |
+          curl -fsS --max-time 30 \
+            -H "Authorization: cpanel ${{ secrets.CPANEL_USERNAME }}:${{ secrets.CPANEL_API_TOKEN }}" \
+            "https://${REMOTE_HOST}:2083/execute/SshWhitelist/remove_all" \
+            || echo "::warning::Le retrait de l'IP a échoué : à vérifier dans cPanel."
+
+      - name: Nettoyage de la clé
+        if: always()
+        run: rm -f ~/.ssh/id_ed25519
