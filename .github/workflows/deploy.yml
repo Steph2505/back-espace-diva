@@ -141,6 +141,7 @@ jobs:
             "cd ${REMOTE_PATH} && \
              { test -f .env || { echo '.env absent sur le serveur : le créer (voir .env.example) puis relancer.'; exit 4; }; } && \
              { ! grep -n 'À FOURNIR' .env | cut -d= -f1 | grep . || { echo 'Valeurs [À FOURNIR] restantes dans le .env (lignes ci-dessus) : les remplir puis relancer.'; exit 5; }; } && \
+             { grep -Eq '^APP_KEY=\"?base64:[A-Za-z0-9+/]{43}=\"?[[:space:]]*$' .env || { echo 'APP_KEY absente ou mal formée dans le .env (attendu : APP_KEY=base64:... sur une seule ligne) : toutes les pages répondraient 500.'; exit 6; }; } && \
              { [ -L public/storage ] || ${PHP_REMOTE} artisan storage:link; } && \
              ${PHP_REMOTE} artisan migrate --force && \
              ${PHP_REMOTE} artisan config:clear && \
@@ -181,7 +182,7 @@ jobs:
       - name: Vérifier que le site répond
         continue-on-error: true
         run: |
-          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "https://${DOMAINE}/login")
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "https://${DOMAINE}/login" || true)
           echo "HTTP $code"
           [ "$code" = "200" ] || echo "::warning::https://${DOMAINE}/login répond $code."
 
