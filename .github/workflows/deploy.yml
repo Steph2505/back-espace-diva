@@ -139,8 +139,11 @@ jobs:
             --exclude='storage/framework/views/*' \
             ./ "${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_PATH}"
 
-      # Pas de db:seed ici : UserSeeder crée des comptes (superadmin@diva.sn...) avec le
-      # mot de passe « password ». Les seeders se lancent à la main, une seule fois.
+      # db:seed à chaque déploiement (décision du 30/11/2026) : tous les seeders utilisent
+      # firstOrCreate / updateOrCreate, donc pas de doublon. AccessRightSeeder réécrit
+      # les droits des profils à chaque fois : ils sont définis dans le code.
+      # UserSeeder crée superadmin@, admin@ et gestionnaire@diva.sn avec « password » :
+      # l'étape suivante avertit tant que ce mot de passe n'a pas été changé.
       - name: Post-déploiement (lien storage, migrations, caches)
         run: |
           ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=yes \
@@ -148,6 +151,7 @@ jobs:
             "cd ${REMOTE_PATH} && \
              { [ -L public/storage ] || ${PHP_REMOTE} artisan storage:link; } && \
              ${PHP_REMOTE} artisan migrate --force && \
+             ${PHP_REMOTE} artisan db:seed --force --no-interaction && \
              ${PHP_REMOTE} artisan config:clear && \
              ${PHP_REMOTE} artisan cache:clear && \
              ${PHP_REMOTE} artisan view:clear && \
@@ -182,6 +186,18 @@ jobs:
 
           echo "$CONF" | grep -Eq '^MAIL_FROM_ADDRESS="?[^"@]+@espacediva\.store"?\s*$' \
             || echo "::warning::MAIL_FROM_ADDRESS n'est pas sur le domaine espacediva.store. SPF et DKIM échoueront, les envois partiront en spam."
+
+      # Le dépôt est public : les comptes du seeder et leur mot de passe sont connus de tous.
+      - name: Comptes du seeder encore au mot de passe par défaut
+        continue-on-error: true
+        run: |
+          OUT=$(ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=yes \
+            "${REMOTE_USER}@${REMOTE_HOST}" \
+            "cd ${REMOTE_PATH} && ${PHP_REMOTE}" < .github/scripts/check-default-passwords.php || true)
+          echo "$OUT"
+          echo "$OUT" | grep '^DEFAUT ' | while read -r _ email; do
+            echo "::warning::${email} a encore le mot de passe « password » sur ${DOMAINE} (le dépôt est public : n'importe qui peut se connecter avec ce compte)."
+          done
 
       - name: Vérifier que le site répond
         continue-on-error: true
